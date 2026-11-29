@@ -1,6 +1,6 @@
-import { IconBrandGithub, IconScale, IconWorld } from "@tabler/icons-react";
+import { IconScale, IconWorld } from "@tabler/icons-react";
 import { useRouteContext } from "@tanstack/react-router";
-import { isElmoHosted, LEGAL_DOCUMENTS, legalUrl, showsLegalLinks } from "@workspace/config/legal";
+import { isElmoHosted, showsLegalLinks } from "@workspace/config/legal";
 import type { ClientConfig } from "@workspace/config/types";
 import {
 	DropdownMenu,
@@ -11,12 +11,12 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { openCookiePreferences } from "@workspace/ui/lib/cookie-consent";
+import { LOCALEYES_PRIVACY_URL, LOCALEYES_TERMS_URL, LOCALEYES_WEBSITE_URL } from "@/lib/localeyes-links";
 
 export function NavAppInfo() {
 	const context = useRouteContext({ strict: false }) as { clientConfig?: ClientConfig };
 	const mode = context.clientConfig?.mode;
 
-	// Whitelabel deployments hide the version/website/github links.
 	if (mode === "whitelabel") return null;
 
 	const linkClass =
@@ -24,22 +24,23 @@ export function NavAppInfo() {
 
 	return (
 		<div className="mx-2 mt-1 flex items-center gap-2 border-t border-sidebar-border/60 px-1 pt-2">
-			<a
-				href={`https://github.com/elmohq/elmo/releases/tag/v${__APP_VERSION__}`}
-				target="_blank"
-				rel="noreferrer"
-				className="flex-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-			>
-				v{__APP_VERSION__}
-			</a>
+			<span className="flex-1 text-xs font-medium text-muted-foreground">v{__APP_VERSION__}</span>
 			<div className="flex items-center gap-1">
 				<Tooltip>
 					<TooltipTrigger
-						render={<a href="https://www.elmohq.com/" target="_blank" className={linkClass} rel="noopener" />}
+						render={
+							<a
+								href={LOCALEYES_WEBSITE_URL}
+								target="_blank"
+								className={linkClass}
+								rel="noopener"
+								aria-label="LocalEyes Website"
+							/>
+						}
 					>
 						<IconWorld className="size-4" />
 					</TooltipTrigger>
-					<TooltipContent>elmohq.com</TooltipContent>
+					<TooltipContent>LocalEyes Website</TooltipContent>
 				</Tooltip>
 				{showsLegalLinks(mode) && (
 					<DropdownMenu>
@@ -47,15 +48,12 @@ export function NavAppInfo() {
 							<IconScale className="size-4" />
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="start" side="top" className="w-48">
-							{LEGAL_DOCUMENTS.map((document) => (
-								<DropdownMenuItem
-									key={document.slug}
-									render={<a href={legalUrl(document.slug)} target="_blank" rel="noreferrer" />}
-								>
-									{document.title}
-								</DropdownMenuItem>
-							))}
-							{/* Only Elmo-hosted deployments gate anything on consent, so only they have a choice to revisit. */}
+							<DropdownMenuItem render={<a href={LOCALEYES_TERMS_URL} target="_blank" rel="noreferrer" />}>
+								Terms of Service
+							</DropdownMenuItem>
+							<DropdownMenuItem render={<a href={LOCALEYES_PRIVACY_URL} target="_blank" rel="noreferrer" />}>
+								Privacy Policy
+							</DropdownMenuItem>
 							{isElmoHosted(mode) && (
 								<>
 									<DropdownMenuSeparator />
@@ -65,14 +63,6 @@ export function NavAppInfo() {
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}
-				<Tooltip>
-					<TooltipTrigger
-						render={<a href="https://github.com/elmohq/elmo" target="_blank" rel="noreferrer" className={linkClass} />}
-					>
-						<IconBrandGithub className="size-4" />
-					</TooltipTrigger>
-					<TooltipContent>View on GitHub</TooltipContent>
-				</Tooltip>
 			</div>
 		</div>
 	);

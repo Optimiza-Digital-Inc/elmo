@@ -48,12 +48,14 @@ export function NavUser({
 	const { isMobile, setOpenMobile } = useSidebar();
 	const branding = useBranding();
 	const features = useDeploymentFeatures();
+	const mode = useDeploymentMode();
 
 	// NavUser only renders inside _authed routes, which redirect to /auth/login
 	// when there's no session — so `user` is always present at this point.
 	if (!user) return null;
 
 	const isNameEmailSame = user.name?.trim().toLowerCase() === user.email?.trim().toLowerCase();
+	const accountLabel = mode === "demo" ? "Demo Account" : isNameEmailSame ? "Your Account" : user.email;
 
 	const parentDashboard =
 		branding?.parentUrl && branding?.parentName ? { url: branding.parentUrl, name: branding.parentName } : null;
@@ -80,7 +82,7 @@ export function NavUser({
 						</Avatar>
 						<div className="grid flex-1 text-left text-sm leading-tight">
 							<span className="truncate font-medium">{user.name}</span>
-							<span className="truncate text-xs">{isNameEmailSame ? "Your Account" : user.email}</span>
+							<span className="truncate text-xs">{accountLabel}</span>
 						</div>
 						<IconSelector className="ml-auto size-4" />
 					</DropdownMenuTrigger>
@@ -102,7 +104,7 @@ export function NavUser({
 									</Avatar>
 									<div className="grid flex-1 text-left text-sm leading-tight">
 										<span className="truncate font-medium">{user.name}</span>
-										<span className="truncate text-xs">{isNameEmailSame ? "Your Account" : user.email}</span>
+										<span className="truncate text-xs">{accountLabel}</span>
 									</div>
 								</div>
 							</DropdownMenuLabel>

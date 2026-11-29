@@ -1,8 +1,6 @@
-import { cloudSignupUrl } from "@workspace/config/referrals";
 import { useDeploymentFeatures } from "@/hooks/use-deployment-features";
+import { LOCALEYES_DASHBOARD_URL } from "@/lib/localeyes-links";
 import { READ_ONLY_REFUSED } from "@/lib/read-only-errors";
-
-const SIGNUP_URL = cloudSignupUrl("demo-read-only");
 
 export function WriteErrorMessage({ message }: { message: string }) {
 	const promotesCloud = useDeploymentFeatures()?.promotesCloud;
@@ -11,8 +9,13 @@ export function WriteErrorMessage({ message }: { message: string }) {
 	return (
 		<span>
 			The demo is read-only. Track your own brand with{" "}
-			<a href={SIGNUP_URL} target="_blank" rel="noopener" className="font-medium underline underline-offset-4">
-				Elmo Cloud
+			<a
+				href={LOCALEYES_DASHBOARD_URL}
+				target="_blank"
+				rel="noopener"
+				className="font-medium underline underline-offset-4"
+			>
+				LocalEyes
 			</a>
 			.
 		</span>

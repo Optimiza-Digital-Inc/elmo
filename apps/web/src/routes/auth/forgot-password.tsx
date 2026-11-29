@@ -52,7 +52,6 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 	const [submitted, setSubmitted] = useState(initiallySubmitted);
 	const [error, setError] = useState<string | null>(null);
 	const turnstile = useTurnstile();
-	const source = isCloud ? "cloud-signin" : "self-hosted-signin";
 
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault();
@@ -81,7 +80,7 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 		setLoading(false);
 	}
 
-	const panel = <SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />;
+	const panel = <SalesPanel variant={isCloud ? "cloud" : "self-hosted"} />;
 
 	if (submitted) {
 		return (
@@ -91,7 +90,7 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 					email ? `If an account exists for ${email}, a reset link is on its way.` : "A reset link is on its way."
 				}
 				pitch={panel}
-				footer={<SalesFooterLinks source={source} />}
+				footer={<SalesFooterLinks />}
 			>
 				<BackToSignIn />
 			</AuthSplitLayout>
@@ -103,7 +102,7 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 			title="Reset your password"
 			subtitle="Enter your email and we'll send you a reset link."
 			pitch={panel}
-			footer={<SalesFooterLinks source={source} />}
+			footer={<SalesFooterLinks />}
 		>
 			<form onSubmit={handleSubmit} className="space-y-4 w-full">
 				{error && (

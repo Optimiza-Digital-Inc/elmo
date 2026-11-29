@@ -10,9 +10,8 @@
  * renders them.
  */
 
-import { IconAlertTriangle, IconArrowUpRight, IconExternalLink } from "@tabler/icons-react";
+import { IconAlertTriangle, IconArrowUpRight } from "@tabler/icons-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { PROVIDERS_DOCS_URL } from "@workspace/config/constants";
 import { getModelMeta } from "@workspace/config/models";
 import { PREMIUM_MODELS, PREMIUM_RUNS_PER_DAY, premiumModelLabel } from "@workspace/config/plans";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
@@ -75,8 +74,8 @@ function RetiredTargetsAlert({ targets }: { targets: ModelPickerState["retiredTa
 			<AlertTitle>Some Scrape Targets No Longer Run</AlertTitle>
 			<AlertDescription>
 				<p>
-					Elmo skips these <code className="font-mono text-xs">SCRAPE_TARGETS</code> entries, so they collect no new
-					data. Update the variable and restart to track them again.
+					These <code className="font-mono text-xs">SCRAPE_TARGETS</code> entries no longer collect data. Update the
+					variable and restart to track them again.
 				</p>
 				<ul className="list-disc space-y-1 pl-5">
 					{targets.map(({ target, reason, replacements }) => (
@@ -92,9 +91,6 @@ function RetiredTargetsAlert({ targets }: { targets: ModelPickerState["retiredTa
 						</li>
 					))}
 				</ul>
-				<a href={PROVIDERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
-					Provider setup guide
-				</a>
 			</AlertDescription>
 		</Alert>
 	);
@@ -370,15 +366,6 @@ function PremiumApiPool({ premium }: { premium: PremiumPool }) {
 	);
 }
 
-/**
- * Self-hosted only: what else Elmo can track, and which provider account each
- * one needs. The provider status workflow exercises every suggested combination.
- *
- * Scrapers and direct APIs are separate columns because they are not
- * interchangeable — Perplexity through BrightData returns the surface a visitor
- * sees, while Perplexity through OpenRouter returns the model's own answer. A
- * single list of provider names hid that choice.
- */
 const PROVIDER_COLUMNS = [
 	{ access: "scraped", header: "Scrapers" },
 	{ access: "api", header: "Direct APIs" },
@@ -412,7 +399,7 @@ function AddPlatformsCard({ platforms }: { platforms: ModelPickerState["unconfig
 								<span className="truncate">{getModelMeta(platform.model).label}</span>
 							</span>
 							{PROVIDER_COLUMNS.map((column) => (
-								<ProviderLinks
+								<ProviderNames
 									key={column.access}
 									providers={platform.providers.filter((provider) => provider.access === column.access)}
 								/>
@@ -420,36 +407,21 @@ function AddPlatformsCard({ platforms }: { platforms: ModelPickerState["unconfig
 						</div>
 					))}
 				</div>
-				<a
-					href={PROVIDERS_DOCS_URL}
-					target="_blank"
-					rel="noopener noreferrer"
-					className={buttonVariants({ variant: "outline", size: "sm" })}
-				>
-					Provider setup guide
-					<IconExternalLink className="h-4 w-4" />
-				</a>
 			</CardContent>
 		</Card>
 	);
 }
 
 /** A cell's providers, or a dash when a platform can't be reached that way. */
-function ProviderLinks({ providers }: { providers: ModelPickerState["unconfiguredPlatforms"][number]["providers"] }) {
+function ProviderNames({ providers }: { providers: ModelPickerState["unconfiguredPlatforms"][number]["providers"] }) {
 	if (providers.length === 0) return <span className="text-sm text-muted-foreground">—</span>;
 
 	return (
 		<span className="flex flex-wrap gap-x-2 gap-y-1">
 			{providers.map((provider) => (
-				<a
-					key={provider.id}
-					href={provider.docsUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="text-sm text-muted-foreground underline decoration-dotted hover:text-foreground"
-				>
+				<span key={provider.id} className="text-sm text-muted-foreground">
 					{provider.name}
-				</a>
+				</span>
 			))}
 		</span>
 	);

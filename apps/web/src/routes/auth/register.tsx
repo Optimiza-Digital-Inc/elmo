@@ -81,7 +81,6 @@ export function RegisterForm({
 	const [loading, setLoading] = useState(false);
 	const [pendingVerification, setPendingVerification] = useState(false);
 	const turnstile = useTurnstile();
-	const source = isCloud ? "cloud-signup" : "self-hosted-signup";
 
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault();
@@ -130,8 +129,8 @@ export function RegisterForm({
 					? `Plans start at $${CLOUD_ENTRY_PRICE_USD}/mo. Cancel any time.`
 					: "This is the owner account for your self-hosted instance."
 			}
-			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />}
-			footer={<SalesFooterLinks source={source} />}
+			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} />}
+			footer={<SalesFooterLinks />}
 		>
 			{isCloud && (
 				<div className="space-y-4 w-full pb-4">

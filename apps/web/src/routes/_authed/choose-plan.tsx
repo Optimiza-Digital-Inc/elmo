@@ -24,6 +24,7 @@ import { z } from "zod";
 import { LegalConsentNotice } from "@/components/legal-consent-notice";
 import { PlanComparison } from "@/components/plan-comparison";
 import { forgetPaywall } from "@/lib/billing/queries";
+import { LOCALEYES_CONTACT_URL } from "@/lib/localeyes-links";
 import { pageHead } from "@/lib/route-head";
 import { getBillingStateFn, getPaywallStateFn, type PaywallRequired, type PaywallState } from "@/server/billing";
 
@@ -198,7 +199,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 
 			<p className="text-center text-sm text-muted-foreground">
 				Need more brands, any other models, higher numbers of samples, SSO, white label, or custom limits?{" "}
-				<a className="underline" href="mailto:hello@elmohq.com?subject=Elmo%20Cloud%20custom%20plan">
+				<a className="underline" href={LOCALEYES_CONTACT_URL}>
 					Talk to us about a custom plan
 				</a>
 				.

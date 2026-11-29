@@ -22,6 +22,7 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
 import { PlanFeatureTable } from "@/components/plan-comparison";
+import { LOCALEYES_CONTACT_URL } from "@/lib/localeyes-links";
 import { pageHead } from "@/lib/route-head";
 import { useWriteErrorMessage } from "@/lib/write-errors";
 import { type BillingState, getBillingStateFn, setPremiumAddonQuantityFn } from "@/server/billing";
@@ -538,10 +539,7 @@ function CustomPlanCallout() {
 					More brands, any other models, higher numbers of samples, SSO, white label, or custom limits.
 				</p>
 			</div>
-			<a
-				className={buttonVariants({ variant: "outline", size: "sm" })}
-				href="mailto:hello@elmohq.com?subject=Elmo%20Cloud%20custom%20plan"
-			>
+			<a className={buttonVariants({ variant: "outline", size: "sm" })} href={LOCALEYES_CONTACT_URL}>
 				Talk to us
 				<IconArrowUpRight className="h-4 w-4" />
 			</a>

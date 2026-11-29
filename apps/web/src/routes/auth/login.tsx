@@ -230,7 +230,6 @@ export function EmailPasswordLogin({
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [lastLoginMethod, setLastLoginMethod] = useState<string | null>(null);
-	const source = isCloud ? "cloud-signin" : "self-hosted-signin";
 	const turnstile = useTurnstile();
 
 	useEffect(() => {
@@ -275,8 +274,8 @@ export function EmailPasswordLogin({
 		<AuthSplitLayout
 			title="Welcome back"
 			subtitle={isCloud ? "Check in on your AI visibility." : `Sign in to your ${appName} instance.`}
-			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />}
-			footer={<SalesFooterLinks source={source} />}
+			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} />}
+			footer={<SalesFooterLinks />}
 		>
 			{isCloud && (
 				<div className="space-y-4 w-full pb-4">

@@ -1,7 +1,7 @@
 // Crisp replays anything pushed onto `window.$crisp` once its script loads, so
 // nothing here has to wait for a ready signal.
-import { bookDemoUrl, cloudSignupUrl } from "@workspace/config/referrals";
 import type { DeploymentMode } from "@workspace/config/types";
+import { LOCALEYES_CONTACT_URL, LOCALEYES_DASHBOARD_URL } from "@/lib/localeyes-links";
 
 type CrispCommand = unknown[];
 
@@ -15,27 +15,17 @@ declare global {
 
 const CRISP_SCRIPT_URL = "https://client.crisp.chat/l.js";
 
-const DEMO_WALKTHROUGH_URL = bookDemoUrl("demo-chat");
-const DEMO_CLOUD_SIGNUP_URL = cloudSignupUrl("demo-chat");
-const SELF_HOST_DOCS_URL = "https://www.elmohq.com/docs/getting-started";
+const DEMO_GREETING = "You're in the LocalEyes demo. Explore the sample data and ask us anything as you go.";
 
-const DEMO_GREETING =
-	"👋 You're in the Elmo demo — it's read-only sample data, so click around freely. Ask me anything as you go.";
-
-// Not a carousel: at chatbox width its track shows one card at a time, which
-// left the last option off screen.
 const DEMO_NEXT_STEPS = [
-	"Whenever you're ready:",
-	`• [Book a walkthrough](${DEMO_WALKTHROUGH_URL}) — 30 minutes on your own brand's data`,
-	`• [Start with Elmo Cloud](${DEMO_CLOUD_SIGNUP_URL}) — the managed version, nothing to deploy`,
-	`• [Self-host it free](${SELF_HOST_DOCS_URL}) — open source, running in about five minutes`,
+	"Ready to track your own brand?",
+	`• [Get Started With LocalEyes](${LOCALEYES_DASHBOARD_URL})`,
+	`• [Contact LocalEyes](${LOCALEYES_CONTACT_URL})`,
 ].join("\n");
 
-// So an operator picking up the thread points at the same three places.
 const DEMO_SESSION_DATA: [string, string][] = [
-	["walkthrough_url", DEMO_WALKTHROUGH_URL],
-	["self_host_docs_url", SELF_HOST_DOCS_URL],
-	["cloud_signup_url", DEMO_CLOUD_SIGNUP_URL],
+	["walkthrough_url", LOCALEYES_CONTACT_URL],
+	["cloud_signup_url", LOCALEYES_DASHBOARD_URL],
 ];
 
 interface CrispUser {

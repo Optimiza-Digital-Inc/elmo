@@ -5,7 +5,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
 import { DEFAULT_APP_ICON, DEFAULT_APP_NAME, DEFAULT_APP_THEME_COLOR } from "@workspace/config/constants";
 import type { MissingEnvVar } from "@workspace/config/env";
-import { isElmoHosted, legalUrl } from "@workspace/config/legal";
+import { isElmoHosted } from "@workspace/config/legal";
 import type { DeploymentMode } from "@workspace/config/types";
 import { CookieConsentBanner } from "@workspace/ui/consent/cookie-consent-banner";
 import { initAdTags, trackAdPageView } from "@workspace/ui/lib/ad-tags";
@@ -18,6 +18,7 @@ import queryDevtools from "@/integrations/tanstack-query/devtools";
 import { initClarity } from "@/lib/clarity";
 import { rootConfigQuery } from "@/lib/config/queries";
 import { initCrisp } from "@/lib/crisp";
+import { LOCALEYES_PRIVACY_URL } from "@/lib/localeyes-links";
 import { initAnalytics } from "@/lib/posthog";
 import type { PublicClientConfig } from "@/server/config";
 import appCss from "../styles.css?url";
@@ -175,7 +176,11 @@ function RootComponent() {
 				<Outlet />
 				<ImpersonationBanner />
 				{asksForConsent && consentRequired !== null && (
-					<CookieConsentBanner consentRequired={consentRequired} policyHref={legalUrl("cookies")} />
+					<CookieConsentBanner
+						consentRequired={consentRequired}
+						policyHref={LOCALEYES_PRIVACY_URL}
+						policyLabel="Privacy Policy"
+					/>
 				)}
 				<TanStackDevtools plugins={[queryDevtools]} />
 				<Scripts />

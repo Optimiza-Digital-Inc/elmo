@@ -63,7 +63,6 @@ export function ResetPasswordForm({
 	const [confirmPassword, setConfirmPassword] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
-	const source = isCloud ? "cloud-signin" : "self-hosted-signin";
 
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault();
@@ -88,8 +87,8 @@ export function ResetPasswordForm({
 		}
 	}
 
-	const panel = <SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />;
-	const footer = <SalesFooterLinks source={source} />;
+	const panel = <SalesPanel variant={isCloud ? "cloud" : "self-hosted"} />;
+	const footer = <SalesFooterLinks />;
 
 	if (linkError || !token) {
 		return (

@@ -117,11 +117,10 @@ function brandingFor(mode: DeploymentMode, env: Env): BrandingConfig {
 
 	const name = getEnv("APP_NAME", DEFAULT_APP_NAME, env);
 	const icon = getEnv("APP_ICON", DEFAULT_APP_ICON, env);
-	const usesLegacyDefaults = name === ELMO_APP_NAME && icon === "/icons/elmo-icon.svg";
 
 	return {
-		name: usesLegacyDefaults ? DEFAULT_APP_NAME : name,
-		icon: usesLegacyDefaults ? DEFAULT_APP_ICON : icon,
+		name: name === ELMO_APP_NAME ? DEFAULT_APP_NAME : name,
+		icon: icon === "/icons/elmo-icon.svg" ? DEFAULT_APP_ICON : icon,
 		url: getEnv("APP_URL", DEFAULT_APP_URL, env),
 		parentName: env.APP_PARENT_NAME,
 		parentUrl: env.APP_PARENT_URL,

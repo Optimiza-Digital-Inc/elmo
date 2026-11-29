@@ -21,12 +21,15 @@ describe("branding", () => {
 		});
 	});
 
-	it("uses LocalEyes branding when a local install has the old CLI defaults", () => {
-		expect(buildDeployment("local", { APP_NAME: "Elmo", APP_ICON: "/icons/elmo-icon.svg" }).branding).toMatchObject({
-			name: "LocalEyes",
-			icon: "/icons/localeyes/favicon.svg",
-		});
-	});
+	it.each([{ APP_NAME: "Elmo" }, { APP_ICON: "/icons/elmo-icon.svg" }])(
+		"uses LocalEyes branding when a local install has a legacy default (%j)",
+		(env) => {
+			expect(buildDeployment("local", env).branding).toMatchObject({
+				name: "LocalEyes",
+				icon: "/icons/localeyes/favicon.svg",
+			});
+		},
+	);
 
 	it("takes whitelabel's name, icon and URL from its required VITE_APP_* vars", () => {
 		expect(buildDeployment("whitelabel", WHITELABEL_ENV).branding).toMatchObject({

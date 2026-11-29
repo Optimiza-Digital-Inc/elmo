@@ -443,11 +443,6 @@ export const CloudHidesCostEstimates: Story = {
 	},
 };
 
-/**
- * Self-hosted instances rarely configure everything, so the page names what else
- * Elmo can track and which provider account each one needs, linking straight to
- * that provider's section of the setup guide.
- */
 export const SelfHostedSuggestsMorePlatforms: Story = {
 	render: () => {
 		// A minimal instance: only ChatGPT via BrightData.
@@ -514,16 +509,8 @@ export const SelfHostedSuggestsMorePlatforms: Story = {
 		// Neither Claude nor Perplexity has a scraper, so each shows a gap.
 		await expect((await canvas.findAllByText("—")).length).toBe(2);
 
-		// Provider names link into their own section of the setup guide.
-		await expect(await canvas.findByRole("link", { name: "Anthropic" })).toHaveAttribute(
-			"href",
-			`${PROVIDERS_DOCS_URL}#direct-model-apis`,
-		);
-		await expect((await canvas.findAllByRole("link", { name: "BrightData" }))[0]).toHaveAttribute(
-			"href",
-			`${PROVIDERS_DOCS_URL}#brightdata`,
-		);
-		await expect(await canvas.findByRole("link", { name: /provider setup guide/i })).toBeVisible();
+		await expect(await canvas.findByText("Anthropic", { exact: true })).toBeVisible();
+		await expect(canvas.queryByRole("link", { name: /provider setup guide/i })).toBeNull();
 	},
 };
 

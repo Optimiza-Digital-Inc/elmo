@@ -218,6 +218,11 @@ export const OrganizationSettings: StoryObj = {
 		await expect(await canvas.findByText("Docs")).toBeVisible();
 		await expect(await canvas.findByText("API")).toBeVisible();
 		await expect(await canvas.findByText("MCP")).toBeVisible();
+		await expect(canvas.queryByRole("link", { name: "Skill" })).toBeNull();
+		await expect(canvas.getByRole("link", { name: "LocalEyes Website" })).toHaveAttribute(
+			"href",
+			"https://localeyes.ai/",
+		);
 	},
 };
 

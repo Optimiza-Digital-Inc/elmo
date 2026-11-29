@@ -87,11 +87,7 @@ describe("the demo next steps", () => {
 
 		const [, nextSteps] = (shown[1]?.[2] ?? []) as [string, string];
 		const linked = [...String(nextSteps).matchAll(/\]\((https?:[^)]+)\)/g)].map((match) => match[1]);
-		expect(linked).toEqual([
-			"https://www.elmohq.com/demo?ref=demo-chat",
-			"https://app.elmohq.com/auth/register?ref=demo-chat",
-			"https://www.elmohq.com/docs/getting-started",
-		]);
+		expect(linked).toEqual(["https://dashboard.localeyes.ai/", "https://localeyes.ai/contact/"]);
 	});
 
 	it("is not offered on cloud, which shares the same chatbox", async () => {
