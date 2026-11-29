@@ -1,15 +1,6 @@
-/**
- * /auth/register - Account registration page
- *
- * Available in local mode for the single bootstrap signup and in cloud mode
- * for public self-serve signup. Cloud requires email verification before
- * sign-in and also offers Google OAuth.
- */
-
 import { IconBrandGoogle } from "@tabler/icons-react";
-import { createFileRoute, Link, useNavigate, useRouteContext } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { CLOUD_ENTRY_PRICE_USD } from "@workspace/config/plans";
-import type { ClientConfig } from "@workspace/config/types";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
@@ -31,6 +22,9 @@ export const Route = createFileRoute("/auth/register")({
 		...(typeof search.returnTo === "string" ? { returnTo: search.returnTo } : {}),
 		...attributionParams(search),
 	}),
+	beforeLoad: ({ context, search }) => {
+		if (!context.clientConfig?.canRegister) throw redirect({ to: "/auth/login", search, replace: true });
+	},
 	head: ({ match }) => {
 		const appName = getAppName(match);
 		return {
@@ -42,21 +36,15 @@ export const Route = createFileRoute("/auth/register")({
 
 function RegisterPage() {
 	const search = Route.useSearch();
-	const { returnTo } = search;
-	const context = useRouteContext({ strict: false }) as { clientConfig?: ClientConfig };
-	const canRegister = context.clientConfig?.canRegister ?? false;
-
-	if (!canRegister) {
-		window.location.href = "/auth/login";
-		return null;
-	}
+	const { clientConfig } = Route.useRouteContext();
 
 	return (
 		<RegisterForm
-			returnTo={returnTo}
+			returnTo={search.returnTo}
 			attribution={attributionParams(search)}
-			isCloud={context.clientConfig?.mode === "cloud"}
-			hasUsers={context.clientConfig?.hasUsers ?? false}
+			isCloud={clientConfig?.mode === "cloud"}
+			selfServeSignup={clientConfig?.features.selfServeSignup}
+			hasUsers={clientConfig?.hasUsers}
 		/>
 	);
 }
@@ -65,15 +53,16 @@ export function RegisterForm({
 	returnTo,
 	attribution,
 	isCloud,
+	selfServeSignup,
 	hasUsers,
 }: {
 	returnTo?: string;
 	attribution?: AttributionParams;
 	isCloud?: boolean;
+	selfServeSignup?: boolean;
 	/** A local instance before its bootstrap signup has nowhere to send an existing account. */
 	hasUsers?: boolean;
 }) {
-	const navigate = useNavigate();
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -111,7 +100,7 @@ export function RegisterForm({
 				return;
 			}
 
-			navigate({ to: returnTo ?? "/app" });
+			window.location.href = safeReturnTo(returnTo);
 		} catch (err) {
 			setError(err instanceof CaptchaError ? err.message : "Something went wrong. Please try again.");
 			setLoading(false);
@@ -124,11 +113,19 @@ export function RegisterForm({
 
 	return (
 		<AuthSplitLayout
-			title={isCloud ? "Start tracking your AI visibility" : "Create your admin account"}
+			title={
+				isCloud
+					? "Start Tracking Your AI Visibility"
+					: selfServeSignup
+						? "Create Your Account"
+						: "Create Your Admin Account"
+			}
 			subtitle={
 				isCloud
 					? `Plans start at $${CLOUD_ENTRY_PRICE_USD}/mo. Cancel any time.`
-					: "This is the owner account for your self-hosted instance."
+					: selfServeSignup
+						? "Your account comes with its own workspace."
+						: "This is the owner account for your self-hosted instance."
 			}
 			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />}
 			footer={<SalesFooterLinks source={source} />}
@@ -193,7 +190,7 @@ export function RegisterForm({
 						onChange={(e) => setPassword(e.target.value)}
 						required
 						autoComplete="new-password"
-						minLength={isCloud ? 8 : 6}
+						minLength={8}
 					/>
 				</div>
 				{turnstile.widget}

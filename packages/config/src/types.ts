@@ -9,13 +9,12 @@ export interface FeaturesConfig {
 	canCreateBrands: boolean;
 	canCreateOrganizations: boolean;
 	canEditOrganizations: boolean;
-	/** Cloud only; local allows just the bootstrap signup (see ClientConfig.canRegister). */
 	selfServeSignup: boolean;
 	/** Cloud only. Gates the billing surfaces and plan enforcement. */
 	billing: boolean;
 	/** Off in cloud, where even the per-user hasReportGeneratorAccess flag is ignored. */
 	reportGeneration: boolean;
-	/** Cloud only: local is single-user and whitelabel memberships come from Auth0. */
+	/** Cloud only. */
 	teamInvites: boolean;
 	/**
 	 * Off in whitelabel, where the agency picks and pays the provider bills. Kept
@@ -60,7 +59,6 @@ export interface ClientConfig {
 	analytics: AnalyticsConfig;
 	/** Prompt cadence in hours when a brand has no override. */
 	defaultDelayHours: number;
-	/** Cloud, and local until the first user is bootstrapped. */
 	canRegister: boolean;
 	hasUsers: boolean;
 	turnstileSiteKey?: string;

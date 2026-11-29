@@ -38,6 +38,7 @@ declare global {
 	namespace NodeJS {
 		interface ProcessEnv {
 			readonly DEPLOYMENT_MODE: string;
+			readonly LOCAL_SELF_SERVE_SIGNUP?: string;
 			readonly DATABASE_URL: string;
 			readonly APP_URL?: string;
 			readonly SCRAPE_TARGETS?: string;

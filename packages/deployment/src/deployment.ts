@@ -134,7 +134,9 @@ function resolveMode(requestedMode: DeploymentMode, env: Env): DeploymentMode {
 }
 
 function featuresFor(requestedMode: DeploymentMode, env: Env): FeaturesConfig {
-	const features = FEATURES_BY_MODE[resolveMode(requestedMode, env)];
+	const mode = resolveMode(requestedMode, env);
+	const features = FEATURES_BY_MODE[mode];
+	if (mode === "local" && env.LOCAL_SELF_SERVE_SIGNUP === "true") return { ...features, selfServeSignup: true };
 	return features.promotesCloud && requestedMode !== "demo" ? { ...features, promotesCloud: false } : features;
 }
 
