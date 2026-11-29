@@ -4,18 +4,14 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { DEFAULT_APP_NAME } from "@workspace/config/constants";
+import { getDeployment } from "@workspace/deployment";
 import { ApiError } from "@/lib/api/handler";
 import type { Principal } from "@/lib/auth/api-auth";
 import { type McpTool, toolsFor } from "./tools";
 
-export const MCP_SERVER_INFO = {
-	name: "elmo",
-	title: "Elmo AI visibility",
-	version: __APP_VERSION__,
-} as const;
-
 const INSTRUCTIONS = [
-	"Elmo tracks how AI models — ChatGPT, Claude, Perplexity, Gemini, Google AI Overviews — mention and cite brands.",
+	"Track how AI models such as ChatGPT, Claude, Perplexity, Gemini, and Google AI Overviews mention and cite brands.",
 	"",
 	"Start with list_brands to find a brand id; every other brand tool takes one.",
 	"get_analytics answers 'how is this brand doing'; get_citations and get_query_fanout answer 'why', and are where an",
@@ -44,7 +40,11 @@ function isWriteDenied(err: unknown): err is Error {
 }
 
 export function createMcpServer(auth: Principal, tools: readonly McpTool[]): McpServer {
-	const server = new McpServer(MCP_SERVER_INFO, { instructions: INSTRUCTIONS });
+	const { name } = getDeployment().branding;
+	const server = new McpServer(
+		{ name: DEFAULT_APP_NAME.toLowerCase(), title: `${name} AI Visibility`, version: __APP_VERSION__ },
+		{ instructions: INSTRUCTIONS },
+	);
 	const context = { auth, toolNames: tools.map((tool) => tool.name) };
 
 	for (const tool of tools) {

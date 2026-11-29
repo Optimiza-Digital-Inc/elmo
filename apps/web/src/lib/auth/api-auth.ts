@@ -1,4 +1,4 @@
-import { API_KEY_PREFIX, API_KEY_RATE_LIMIT_PER_MINUTE } from "@workspace/config/constants";
+import { API_KEY_PREFIX, API_KEY_RATE_LIMIT_PER_MINUTE, LEGACY_API_KEY_PREFIX } from "@workspace/config/constants";
 import { db } from "@workspace/lib/db/db";
 import { brands, organization } from "@workspace/lib/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
@@ -120,7 +120,9 @@ function isAdminKey(token: string): boolean {
 
 export function presentsApiKey(request: Request): boolean {
 	const token = bearerToken(request);
-	return token !== null && (token.startsWith(API_KEY_PREFIX) || isAdminKey(token));
+	return (
+		token !== null && (token.startsWith(API_KEY_PREFIX) || token.startsWith(LEGACY_API_KEY_PREFIX) || isAdminKey(token))
+	);
 }
 
 /**

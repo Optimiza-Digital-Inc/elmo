@@ -114,6 +114,8 @@ export const WithKeys: Story = {
 		await expect((await canvas.findAllByText("read")).length).toBe(4);
 		await expect((await canvas.findAllByText("write")).length).toBe(2);
 		await expect(await canvas.findByRole("button", { name: "Add Key" })).toBeVisible();
+		await expect(canvas.getByText("…9f2c…")).toBeVisible();
+		await expect(canvas.queryByText(/elmo_/)).toBeNull();
 		await expect(canvas.queryByLabelText("Name")).toBeNull();
 		await expect(canvas.queryByText(/disabled in demo mode/)).toBeNull();
 	},
@@ -214,7 +216,7 @@ export const KeyJustCreated: Story = {
 		await userEvent.click(await dialog.findByRole("button", { name: "Create" }));
 		await expect(await canvas.findByText("Key Created")).toBeVisible();
 		await expect(await canvas.findByRole("textbox", { name: "API Key" })).toHaveValue(
-			"elmo_5f3b9c1d84a24e7fbc2a6d0e91f7c3b8",
+			"localeyes_5f3b9c1d84a24e7fbc2a6d0e91f7c3b8",
 		);
 	},
 };

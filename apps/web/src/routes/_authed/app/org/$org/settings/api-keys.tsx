@@ -5,6 +5,7 @@
  */
 import { IconAlertTriangle, IconCircleCheck, IconKey, IconPlus, IconX } from "@tabler/icons-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { LEGACY_API_KEY_PREFIX } from "@workspace/config/constants";
 import { orgLinkParams } from "@workspace/lib/app-urls";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -574,13 +575,14 @@ function KeyTable({
  * rest went rather than leaving a bare stub. */
 function KeyCell({ start }: { start: string | null }) {
 	if (!start) return <span className="text-muted-foreground">—</span>;
+	const preview = start.startsWith(LEGACY_API_KEY_PREFIX) ? `…${start.slice(LEGACY_API_KEY_PREFIX.length)}` : start;
 
 	return (
 		<Tooltip>
 			<TooltipTrigger
 				render={<code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground" />}
 			>
-				{start}…
+				{preview}…
 			</TooltipTrigger>
 			<TooltipContent className="max-w-xs">
 				You can't view a key after it's created. Create a new key if you need one.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deploymentOpenApiSpec } from "../openapi";
+import { deploymentApiReference, deploymentOpenApiSpec } from "../openapi";
 
 const ELMO = { name: "Elmo", url: "https://app.elmohq.com" };
 const AGENCY = { name: "Acme Visibility", url: "https://visibility.acme.com" };
@@ -42,5 +42,19 @@ describe("deploymentOpenApiSpec", () => {
 		const spec = deploymentOpenApiSpec(ELMO, "https://app.elmohq.com");
 
 		expect(Object.keys(spec.paths as object)).toContain("/brands");
+	});
+});
+
+describe("the dashboard API reference", () => {
+	it("shows deployment branding and keeps the original license in the machine-readable specification", () => {
+		const branding = { name: "LocalEyes", url: "https://dashboard.localeyes.ai" };
+		const reference = deploymentApiReference(branding, branding.url);
+
+		expect(reference.info.title).toBe("LocalEyes API");
+		expect(reference.info.description).toContain("LocalEyes tracks");
+		expect(reference.info.license).toBeUndefined();
+		expect(JSON.stringify(reference)).not.toMatch(/\bElmo\b|elmohq\.com|elmo_/);
+		expect(Object.keys(reference.paths as object)).toContain("/brands");
+		expect(deploymentOpenApiSpec(branding, branding.url).info.license).toBeDefined();
 	});
 });

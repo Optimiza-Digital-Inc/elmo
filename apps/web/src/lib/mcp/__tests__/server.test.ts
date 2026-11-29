@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/handler";
 import type { AdminAuth } from "@/lib/auth/api-auth";
-import { createMcpServer, MCP_SERVER_INFO } from "../server";
+import { createMcpServer } from "../server";
 import { MCP_TOOLS, type McpTool } from "../tools";
 
 const adminKey: AdminAuth = { kind: "admin", scopes: null, organizationId: null };
@@ -54,7 +54,7 @@ afterEach(() => {
 describe("the MCP server", () => {
 	it("introduces itself with a version a client can report", async () => {
 		const { client, close } = await connect([]);
-		expect(client.getServerVersion()).toMatchObject({ name: MCP_SERVER_INFO.name });
+		expect(client.getServerVersion()).toMatchObject({ name: "localeyes", title: "LocalEyes AI Visibility" });
 		expect(client.getInstructions()).toContain("list_brands");
 		await close();
 	});

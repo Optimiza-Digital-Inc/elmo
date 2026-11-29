@@ -164,6 +164,7 @@ export function createAuth(options?: CreateAuthOptions) {
 			apiKey({
 				references: "organization",
 				defaultPrefix: API_KEY_PREFIX,
+				startingCharactersConfig: { charactersLength: API_KEY_PREFIX.length + 4 },
 				enableMetadata: true,
 				// Stamped onto each key at creation, so raising it does nothing for
 				// keys already issued.

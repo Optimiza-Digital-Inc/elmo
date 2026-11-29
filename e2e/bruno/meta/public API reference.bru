@@ -1,0 +1,26 @@
+meta {
+  name: public API reference
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/docs
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: text/html
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("serves the reference on this instance", function() {
+    expect(res.getHeader("content-type")).to.contain("text/html");
+    expect(res.getBody()).to.contain("API Docs");
+  });
+}

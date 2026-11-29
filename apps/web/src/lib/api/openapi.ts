@@ -41,3 +41,17 @@ export function deploymentOpenApiSpec(branding: { name: string; url: string }, o
 		})),
 	};
 }
+
+export function deploymentApiReference(branding: { name: string; url: string }, origin: string): OpenApiDocument {
+	const document = deploymentOpenApiSpec(branding, origin);
+	delete document.info.license;
+
+	return JSON.parse(JSON.stringify(document), (key, value: unknown) => {
+		if (key !== "description" || typeof value !== "string") return value;
+		return value
+			.replace(", and the deprecation is announced in the changelog at https://www.elmohq.com/changelog.", ".")
+			.replace(" See https://www.elmohq.com/docs/api/versioning.", "")
+			.replaceAll("Elmo", () => branding.name)
+			.replaceAll("`x-elmo-admin-only`", "admin-only");
+	}) as OpenApiDocument;
+}
