@@ -119,6 +119,17 @@ describe("getDeployment", () => {
 });
 
 describe("getDeploymentFeatures", () => {
+	it("opens local self-serve signup only when enabled on a writable instance", () => {
+		expect(getDeploymentFeatures({ env: { DEPLOYMENT_MODE: "local" } }).selfServeSignup).toBe(false);
+		expect(
+			getDeploymentFeatures({ env: { DEPLOYMENT_MODE: "local", LOCAL_SELF_SERVE_SIGNUP: "true" } }).selfServeSignup,
+		).toBe(true);
+		expect(
+			getDeploymentFeatures({ env: { DEPLOYMENT_MODE: "local", LOCAL_SELF_SERVE_SIGNUP: "true", READ_ONLY: "true" } })
+				.selfServeSignup,
+		).toBe(false);
+	});
+
 	it("resolves whitelabel features without the branding vars", () => {
 		expect(getDeploymentFeatures({ env: { DEPLOYMENT_MODE: "whitelabel" } }).reportGeneration).toBe(true);
 	});

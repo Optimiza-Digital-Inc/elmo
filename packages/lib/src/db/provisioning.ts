@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import { slugify } from "../app-urls";
 import { db } from "./db";
 import type { DbConnection } from "./db-connection";
@@ -65,24 +65,40 @@ export async function ensureOrganization(input: { id: string; name: string }, co
 	);
 }
 
-export async function provisionUmbrellaOrg(input: {
-	userId: string;
-	name: string;
-}): Promise<{ orgId: string; slug: string }> {
-	const orgId = crypto.randomUUID();
+export async function provisionUmbrellaOrg(input: { userId: string; name: string }): Promise<{
+	orgId: string;
+	slug: string;
+}> {
+	return db.transaction((tx) => insertUmbrellaOrg(input, tx));
+}
 
-	const slug = await db.transaction(async (tx) => {
-		const resolved = await findUnusedOrgSlug(slugify(input.name, "organization"), tx);
-		await tx.insert(organization).values({ id: orgId, name: input.name, slug: resolved, createdAt: new Date() });
-		await tx.insert(member).values({
-			id: crypto.randomUUID(),
-			organizationId: orgId,
-			userId: input.userId,
-			role: "admin",
-			createdAt: new Date(),
-		});
-		return resolved;
+async function insertUmbrellaOrg(input: { userId: string; name: string }, tx: DbConnection) {
+	const orgId = crypto.randomUUID();
+	const slug = await findUnusedOrgSlug(slugify(input.name, "organization"), tx);
+	await tx.insert(organization).values({ id: orgId, name: input.name, slug, createdAt: new Date() });
+	await tx.insert(member).values({
+		id: crypto.randomUUID(),
+		organizationId: orgId,
+		userId: input.userId,
+		role: "admin",
+		createdAt: new Date(),
 	});
 
 	return { orgId, slug };
+}
+
+export async function ensurePersonalOrg(userId: string): Promise<void> {
+	await db.transaction(async (tx) => {
+		const [account] = await tx.select({ name: user.name }).from(user).where(eq(user.id, userId)).for("update");
+		if (!account) throw new Error("Account not found");
+
+		const [membership] = await tx.select({ id: member.id }).from(member).where(eq(member.userId, userId)).limit(1);
+		if (membership) return;
+
+		const accountName = account.name.trim();
+		const name = accountName ? `${accountName}'s organization` : "My organization";
+		const slug = slugify(name, "organization");
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtext('elmo-personal-org'), hashtext(${slug}))`);
+		await insertUmbrellaOrg({ userId, name }, tx);
+	});
 }

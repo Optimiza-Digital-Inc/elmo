@@ -7,20 +7,31 @@
  * This is the single source of truth for the server-side auth object.
  * All server functions, middleware, and route handlers import from here.
  */
+import { getDeploymentModeFromEnv } from "@workspace/config/env";
+import { getDeploymentFeatures } from "@workspace/deployment";
 import { getCloudAuthOptions } from "@workspace/deployment/auth-hooks/cloud";
 import { getWhitelabelAuthOptions } from "@workspace/deployment/auth-hooks/whitelabel";
 import { type CreateAuthOptions, createAuth } from "@workspace/lib/auth/server";
-import { countUsers, provisionLocalOrg } from "@workspace/lib/db/provisioning";
+import { countUsers, ensurePersonalOrg, provisionLocalOrg } from "@workspace/lib/db/provisioning";
 
-/**
- * Local mode hooks: enforce "exactly one user, with an admin org created
- * atomically on signup". The `before` hook rejects any signup once a user
- * exists; the `after` hook creates the organization and membership.
- *
- * Also applies to direct POST /api/auth/sign-up/email calls — the hooks
- * fire regardless of whether signup is triggered from our UI or a curl.
- */
 function getLocalAuthOptions(): CreateAuthOptions {
+	const { readOnly, selfServeSignup } = getDeploymentFeatures();
+	if (readOnly) return { disableSignUp: true };
+	if (selfServeSignup) {
+		return {
+			databaseHooks: {
+				session: {
+					create: {
+						// Signing in again can finish provisioning if the signup request was interrupted.
+						before: async (session) => {
+							await ensurePersonalOrg(session.userId);
+						},
+					},
+				},
+			},
+		};
+	}
+
 	return {
 		databaseHooks: {
 			user: {
@@ -39,8 +50,8 @@ function getLocalAuthOptions(): CreateAuthOptions {
 	};
 }
 
-function getDeploymentAuthOptions(): CreateAuthOptions | undefined {
-	switch (process.env.DEPLOYMENT_MODE) {
+function getDeploymentAuthOptions(): CreateAuthOptions {
+	switch (getDeploymentModeFromEnv()) {
 		case "whitelabel":
 			return getWhitelabelAuthOptions();
 		case "demo":
@@ -53,7 +64,7 @@ function getDeploymentAuthOptions(): CreateAuthOptions | undefined {
 			// package owns the entire hook chain — this case is a single call.
 			return getCloudAuthOptions();
 		}
-		default:
+		case "local":
 			return getLocalAuthOptions();
 	}
 }

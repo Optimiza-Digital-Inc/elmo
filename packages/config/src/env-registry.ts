@@ -244,6 +244,12 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		description: "Deployment mode: local, demo, whitelabel, or cloud.",
 	},
 	{
+		name: "LOCAL_SELF_SERVE_SIGNUP",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Set to true to open sign-up in local mode and give each new account its own organization.",
+	},
+	{
 		name: "ADMIN_AUTH0_SUB",
 		scope: "server",
 		requiredBy: "optional",
