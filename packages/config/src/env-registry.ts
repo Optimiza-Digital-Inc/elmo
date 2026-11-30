@@ -193,6 +193,12 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 			"OpenRouter API key. Without TYPESAFE_API_KEY, the worker also calls Jev through OpenRouter with it to judge mentions and sentiment.",
 	},
 	{
+		name: "OPENROUTER_DEEPSEEK_FIRST_PARTY",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Set to 1 to route tracked DeepSeek models on OpenRouter only to DeepSeek's own endpoint.",
+	},
+	{
 		name: "ONBOARDING_LLM_TARGET",
 		scope: "server",
 		requiredBy: "optional",
