@@ -65,6 +65,8 @@ Brand onboarding and the Opportunities report also need one direct LLM API key â
 
 Set `ONBOARDING_LLM_TARGET=deepseek:openrouter:deepseek/deepseek-v4.1-flash-1017` with `OPENROUTER_API_KEY` to use DeepSeek V4.1 Flash 1017. The shorter target `deepseek:openrouter` selects DeepSeek V4 Pro 0813. OpenRouter restricts model inference to DeepSeek's own endpoint and uses Exa for onboarding web search.
 
+For recurring prompt tracking, add `deepseek:openrouter:deepseek/deepseek-v4.1-flash-1017` to `SCRAPE_TARGETS`. Set `OPENROUTER_DEEPSEEK_FIRST_PARTY=1` to limit tracked DeepSeek models to DeepSeek's own OpenRouter endpoint. Choose a model that lists DeepSeek as a provider, since these runs fail if that endpoint is unavailable.
+
 | Variable | Description |
 |----------|-------------|
 | `BRIGHTDATA_API_TOKEN` | BrightData token â€” recommended scraper for ChatGPT + Google AI Mode. [Sign up](https://get.brightdata.com/elmo?sid=docs) |

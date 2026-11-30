@@ -147,6 +147,12 @@ export const openrouter: Provider = {
 			messages: [{ role: "user", content: prompt }],
 			max_tokens: API_PROVIDER_MAX_OUTPUT_TOKENS.openrouter,
 		};
+		if (
+			process.env.OPENROUTER_DEEPSEEK_FIRST_PARTY === "1" &&
+			(modelSlug.startsWith("deepseek/") || modelSlug.startsWith("~deepseek/"))
+		) {
+			body.provider = { only: ["deepseek"], allow_fallbacks: false };
+		}
 		// Perplexity always searches and has no tool-use endpoint.
 		if (options?.webSearch && !modelSlug.startsWith("perplexity/")) {
 			body.tools = [{ type: "openrouter:web_search" }];

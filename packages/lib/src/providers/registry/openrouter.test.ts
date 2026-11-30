@@ -26,11 +26,26 @@ function sentBody(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> 
 }
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 
 describe("openrouter run", () => {
+	it.each([
+		["1", "deepseek", "deepseek/deepseek-v4.1-flash-1017", { only: ["deepseek"], allow_fallbacks: false }],
+		["1", "deepseek", "~deepseek/deepseek-flash-latest", { only: ["deepseek"], allow_fallbacks: false }],
+		[undefined, "deepseek", "deepseek/deepseek-v4.1-flash-1017", undefined],
+		["1", "chatgpt", "openai/gpt-5-mini", undefined],
+	])("sets first-party routing with flag %s for %s (%s)", async (enabled, model, version, provider) => {
+		vi.stubEnv("OPENROUTER_DEEPSEEK_FIRST_PARTY", enabled);
+		const fetchMock = stubFetch();
+
+		await openrouter.run(model, "prompt", { version, webSearch: false });
+
+		expect(sentBody(fetchMock).provider).toEqual(provider);
+	});
+
 	it("caps output tokens and requests web search through OpenRouter's web search tool", async () => {
 		const fetchMock = stubFetch();
 
