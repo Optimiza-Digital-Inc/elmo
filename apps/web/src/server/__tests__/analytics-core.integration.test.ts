@@ -1,4 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { resetDeploymentCache } from "@workspace/deployment";
+import { db } from "@workspace/lib/db/db";
+import { brands } from "@workspace/lib/db/schema";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getMentionTotals } from "@/lib/rollup-read";
 import {
 	getBrandAnalytics,
 	getBrandCitationDomains,
@@ -8,6 +13,7 @@ import {
 	getBrandVisibility,
 	getCompetitiveLandscape,
 } from "@/server/analytics-core";
+import { resolveDashboardModelScope } from "@/server/models-core";
 import {
 	createBrand,
 	createCitation,
@@ -199,6 +205,47 @@ describe("brand analytics", () => {
 });
 
 describe("competitive landscape", () => {
+	it("excludes removed platforms from columns, totals, and trends while keeping the saved results", async () => {
+		const testBrand = await createBrand();
+		vi.stubEnv("DEPLOYMENT_MODE", "local");
+		vi.stubEnv("READ_ONLY", undefined);
+		vi.stubEnv("SCRAPE_TARGETS", "chatgpt:cloro:online,gemini:cloro:online");
+		resetDeploymentCache();
+		try {
+			const promptId = await createPrompt(testBrand);
+			const at = "2026-03-01T10:00:00Z";
+			await createRun(testBrand, promptId, { at, model: "chatgpt", brandMentioned: true });
+			await createRun(testBrand, promptId, { at, model: "gemini", brandMentioned: false });
+			await createRun(testBrand, promptId, { at, model: "deepseek", provider: "openrouter", brandMentioned: false });
+			await rebuildRollups(testBrand);
+
+			const currentModels = await resolveDashboardModelScope(testBrand, "deepseek");
+			const current = await getCompetitiveLandscape(testBrand, window, currentModels);
+			expect(current.models).toEqual(expect.arrayContaining(["chatgpt", "gemini"]));
+			expect(current.models).toHaveLength(2);
+			expect(current.companies[0].series.visibility).toEqual([0.5, 0.5, 0.5]);
+			expect(await getMentionTotals({ ...window, ...currentModels, brandId: testBrand })).toMatchObject({ runs: 2 });
+
+			await db
+				.update(brands)
+				.set({ enabledModels: ["chatgpt", "deepseek"] })
+				.where(eq(brands.id, testBrand));
+			const selectedModels = await resolveDashboardModelScope(testBrand, undefined);
+			const selected = await getCompetitiveLandscape(testBrand, window, selectedModels);
+			expect(selected.models).toEqual(["chatgpt"]);
+			expect(selected.companies[0].totals.visibility).toBe(1);
+			expect((await getBrandVisibility(testBrand, window, selectedModels)).totalRuns).toBe(1);
+
+			const historical = await getCompetitiveLandscape(testBrand, window);
+			expect(historical.models).toContain("deepseek");
+			expect(historical.companies[0].totals.visibility).toBeCloseTo(1 / 3);
+		} finally {
+			vi.unstubAllEnvs();
+			resetDeploymentCache();
+			await deleteBrand(testBrand);
+		}
+	});
+
 	it("gives the brand the same figures as the visibility and share-of-voice pages, day by day", async () => {
 		const [landscape, visibility, sov] = await Promise.all([
 			getCompetitiveLandscape(brandId, window),

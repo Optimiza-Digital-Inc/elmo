@@ -11,8 +11,7 @@ import { brands, competitors } from "@workspace/lib/db/schema";
 import { getEffectiveBrandedStatus } from "@workspace/lib/tag-utils";
 import { eq } from "drizzle-orm";
 import type * as z from "zod";
-import type { DailyScope } from "@/lib/analytics-sql";
-import { isCalendarDay } from "@/lib/analytics-sql";
+import { type AnalyticsScope, type DailyScope, isCalendarDay } from "@/lib/analytics-sql";
 import type {
 	brandAnalyticsSchema,
 	modelVisibilitySchema,
@@ -92,8 +91,7 @@ function windowInstants(window: AnalyticsWindow): { start: Date; end: Date } {
 	return { start, end };
 }
 
-export interface AnalyticsFilters {
-	model?: string;
+export interface AnalyticsFilters extends Pick<AnalyticsScope, "model" | "models"> {
 	tags?: string;
 	search?: string;
 }
@@ -114,7 +112,15 @@ function analyticsScope(
 	promptIds: string[],
 	filters: AnalyticsFilters,
 ): DailyScope {
-	return { brandId, from: window.from, to: window.to, timezone: window.timezone, promptIds, model: filters.model };
+	return {
+		brandId,
+		from: window.from,
+		to: window.to,
+		timezone: window.timezone,
+		promptIds,
+		model: filters.model,
+		models: filters.models,
+	};
 }
 
 async function resolveScope(brandId: string, filters: AnalyticsFilters) {

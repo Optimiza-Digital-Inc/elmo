@@ -6,6 +6,7 @@ import { lookbackSchema } from "@/lib/lookback";
 import { getMentionTotals } from "@/lib/rollup-read";
 import { getCompetitiveLandscape } from "@/server/analytics-core";
 import { resolveBrandWindow } from "@/server/brand-window";
+import { resolveDashboardModelScope } from "@/server/models-core";
 import { resolveFilteredPrompts } from "@/server/prompt-resolution";
 
 export interface OverviewCard {
@@ -49,9 +50,12 @@ export const getDashboardSummaryFn = createServerFn({ method: "GET" })
 	.handler(async ({ data }): Promise<DashboardSummaryResponse> => {
 		await requireBrandSession(data.brandId);
 
-		const { timezone, fromDateStr, toDateStr } = await resolveBrandWindow(data.brandId, data.lookback, data.timezone);
+		const [{ timezone, fromDateStr, toDateStr }, modelScope] = await Promise.all([
+			resolveBrandWindow(data.brandId, data.lookback, data.timezone),
+			resolveDashboardModelScope(data.brandId, data.model),
+		]);
 		const window = { from: fromDateStr, to: toDateStr, timezone };
-		const filters = { model: data.model, tags: data.tags };
+		const filters = { ...modelScope, tags: data.tags };
 		const prompts = resolveFilteredPrompts(data.brandId, { tags: data.tags });
 		const [landscape, promptCount, totals] = await Promise.all([
 			getCompetitiveLandscape(data.brandId, window, filters),
@@ -59,7 +63,7 @@ export const getDashboardSummaryFn = createServerFn({ method: "GET" })
 			prompts.then((p) =>
 				p.length === 0
 					? null
-					: getMentionTotals({ ...window, brandId: data.brandId, promptIds: p.map((x) => x.id), model: data.model }),
+					: getMentionTotals({ ...window, ...modelScope, brandId: data.brandId, promptIds: p.map((x) => x.id) }),
 			),
 		]);
 		// Every card is the brand's own line in the landscape, so each matches its row and its page.

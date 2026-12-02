@@ -10,6 +10,7 @@ import { type LookbackPeriod, lookbackSchema } from "@/lib/lookback";
 import { getPerPromptDailyCompetitors, getPerPromptDailyRuns } from "@/lib/rollup-read";
 import { getBrandVisibility } from "@/server/analytics-core";
 import { resolveBrandWindow } from "@/server/brand-window";
+import { resolveDashboardModelScope } from "@/server/models-core";
 import { resolveFilteredPrompts } from "@/server/prompt-resolution";
 
 export interface BatchChartDataResponse {
@@ -56,7 +57,10 @@ export const getBatchChartDataFn = createServerFn({ method: "GET" })
 	.handler(async ({ data }): Promise<BatchChartDataResponse> => {
 		await requireBrandSession(data.brandId);
 
-		const { timezone, fromDateStr, toDateStr } = await resolveBrandWindow(data.brandId, data.lookback, data.timezone);
+		const [{ timezone, fromDateStr, toDateStr }, modelScope] = await Promise.all([
+			resolveBrandWindow(data.brandId, data.lookback, data.timezone),
+			resolveDashboardModelScope(data.brandId, data.model),
+		]);
 
 		const resolvedPrompts = await resolveFilteredPrompts(data.brandId, {
 			tags: data.tags,
@@ -89,7 +93,7 @@ export const getBatchChartDataFn = createServerFn({ method: "GET" })
 			};
 		}
 
-		const scope = { brandId: data.brandId, from: fromDateStr, to: toDateStr, timezone, promptIds, model: data.model };
+		const scope = { brandId: data.brandId, from: fromDateStr, to: toDateStr, timezone, promptIds, ...modelScope };
 		const [runs, competitorRuns] = await Promise.all([
 			getPerPromptDailyRuns(scope),
 			getPerPromptDailyCompetitors(scope),
@@ -122,12 +126,15 @@ export const getFilteredVisibilityFn = createServerFn({ method: "GET" })
 
 		const lookback = data.lookback;
 		// Shares the chart's window so the visibility bar can't disagree with it.
-		const { timezone, fromDateStr, toDateStr } = await resolveBrandWindow(data.brandId, lookback, data.timezone);
+		const [{ timezone, fromDateStr, toDateStr }, modelScope] = await Promise.all([
+			resolveBrandWindow(data.brandId, lookback, data.timezone),
+			resolveDashboardModelScope(data.brandId, data.model),
+		]);
 
 		const result = await getBrandVisibility(
 			data.brandId,
 			{ from: fromDateStr, to: toDateStr, timezone },
-			{ model: data.model, tags: data.tags, search: data.search },
+			{ ...modelScope, tags: data.tags, search: data.search },
 		);
 
 		// The single place the dashboard converts the shared ratios to percentages.

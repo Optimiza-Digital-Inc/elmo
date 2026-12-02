@@ -15,6 +15,7 @@ import type { FanoutAnalysis } from "@/lib/fanout-analysis";
 import { lookbackSchema } from "@/lib/lookback";
 import { getBrandQueryFanout } from "@/server/analytics-core";
 import { resolveBrandWindow } from "@/server/brand-window";
+import { resolveDashboardModelScope } from "@/server/models-core";
 
 export interface QueryFanoutResponse extends FanoutAnalysis {
 	brandName: string;
@@ -57,13 +58,16 @@ export const getQueryFanoutFn = createServerFn({ method: "GET" })
 	.handler(async ({ data }): Promise<QueryFanoutResponse> => {
 		await requireBrandSession(data.brandId);
 
-		const { timezone, fromDateStr, toDateStr } = await resolveBrandWindow(data.brandId, data.lookback, data.timezone);
+		const [{ timezone, fromDateStr, toDateStr }, modelScope] = await Promise.all([
+			resolveBrandWindow(data.brandId, data.lookback, data.timezone),
+			resolveDashboardModelScope(data.brandId, data.model),
+		]);
 		const analysis = await getBrandQueryFanout(
 			data.brandId,
 			{ from: fromDateStr, to: toDateStr, timezone },
-			{ model: data.model, tags: data.tags, search: data.search },
+			{ ...modelScope, tags: data.tags, search: data.search },
 			{ promptId: data.promptId },
 		);
 
-		return { ...analysis, model: data.model ?? null };
+		return { ...analysis, model: modelScope.model ?? null };
 	});

@@ -22,6 +22,7 @@ import {
 	getCompetitiveLandscape,
 } from "@/server/analytics-core";
 import { resolveBrandWindow } from "@/server/brand-window";
+import { resolveDashboardModelScope } from "@/server/models-core";
 
 export interface ShareOfVoiceEntry {
 	name: string;
@@ -54,11 +55,14 @@ export const getShareOfVoiceFn = createServerFn({ method: "GET" })
 	.handler(async ({ data }): Promise<ShareOfVoiceResponse> => {
 		await requireBrandSession(data.brandId);
 
-		const { timezone, fromDateStr, toDateStr } = await resolveBrandWindow(data.brandId, data.lookback, data.timezone);
+		const [{ timezone, fromDateStr, toDateStr }, modelScope] = await Promise.all([
+			resolveBrandWindow(data.brandId, data.lookback, data.timezone),
+			resolveDashboardModelScope(data.brandId, data.model),
+		]);
 		const result = await getBrandShareOfVoice(
 			data.brandId,
 			{ from: fromDateStr, to: toDateStr, timezone },
-			{ model: data.model, tags: data.tags, search: data.search },
+			{ ...modelScope, tags: data.tags, search: data.search },
 		);
 
 		return {
@@ -67,7 +71,7 @@ export const getShareOfVoiceFn = createServerFn({ method: "GET" })
 			// same ratio once, so they can never read a point apart.
 			brandShare: result.brandShare,
 			totalRuns: result.totalRuns,
-			model: data.model ?? null,
+			model: modelScope.model ?? null,
 			entries: result.entries,
 		};
 	});
@@ -84,11 +88,14 @@ export const getCompetitiveLandscapeFn = createServerFn({ method: "GET" })
 	)
 	.handler(async ({ data }): Promise<Landscape> => {
 		await requireBrandSession(data.brandId);
-		const { timezone, fromDateStr, toDateStr } = await resolveBrandWindow(data.brandId, data.lookback, data.timezone);
+		const [{ timezone, fromDateStr, toDateStr }, modelScope] = await Promise.all([
+			resolveBrandWindow(data.brandId, data.lookback, data.timezone),
+			resolveDashboardModelScope(data.brandId, data.model),
+		]);
 		return getCompetitiveLandscape(
 			data.brandId,
 			{ from: fromDateStr, to: toDateStr, timezone },
-			{ model: data.model, tags: data.tags },
+			{ ...modelScope, tags: data.tags },
 		);
 	});
 
@@ -104,10 +111,13 @@ export const getBrandSentimentFn = createServerFn({ method: "GET" })
 	)
 	.handler(async ({ data }): Promise<BrandSentiment> => {
 		await requireBrandSession(data.brandId);
-		const { timezone, fromDateStr, toDateStr } = await resolveBrandWindow(data.brandId, data.lookback, data.timezone);
+		const [{ timezone, fromDateStr, toDateStr }, modelScope] = await Promise.all([
+			resolveBrandWindow(data.brandId, data.lookback, data.timezone),
+			resolveDashboardModelScope(data.brandId, data.model),
+		]);
 		return getBrandSentiment(
 			data.brandId,
 			{ from: fromDateStr, to: toDateStr, timezone },
-			{ model: data.model, tags: data.tags },
+			{ ...modelScope, tags: data.tags },
 		);
 	});

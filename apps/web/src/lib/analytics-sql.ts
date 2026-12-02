@@ -60,6 +60,8 @@ export interface AnalyticsScope {
 	/** Undefined for every prompt; an empty list matches nothing. */
 	promptIds?: string[];
 	model?: string;
+	/** Undefined allows all models; an empty list matches nothing. */
+	models?: readonly string[];
 	webSearchEnabled?: boolean;
 }
 
@@ -83,6 +85,7 @@ export function scopeFilter(scope: AnalyticsScope, columns: ScopeColumns): SQL {
 	return sql`${column("brand_id", alias)} = ${scope.brandId}
 		${windowFilter(column(columns.time, alias), scope.from, scope.to, scope.timezone)}
 		${promptFilter(scope.promptIds, alias)}
+		${modelListFilter(scope.models, alias)}
 		${modelFilter(scope.model, { alias })}
 		${webSearchFilter(scope.webSearchEnabled, alias)}`;
 }
@@ -91,6 +94,16 @@ function promptFilter(promptIds: string[] | undefined, alias?: string): SQL {
 	if (!promptIds) return sql``;
 	if (promptIds.length === 0) return sql`AND FALSE`;
 	return sql`AND ${column("prompt_id", alias)} IN (${uuidList(promptIds)})`;
+}
+
+function modelListFilter(models: readonly string[] | undefined, alias?: string): SQL {
+	if (!models) return sql``;
+	if (models.length === 0) return sql`AND FALSE`;
+	const values = sql.join(
+		models.map((model) => sql`${model}`),
+		sql`, `,
+	);
+	return sql`AND ${column("model", alias)} IN (${values})`;
 }
 
 // With `web_search_enabled`, the provider is what separates a grounded API answer from

@@ -43,6 +43,7 @@ import { responseSortSchema, sentimentFilterSchema } from "@/lib/sentiment";
 import { isRedditDomain, summarizeSubreddits } from "@/lib/subreddits";
 import { getTimezoneLookbackRange, resolveTimezone } from "@/lib/timezone-utils";
 import { resolveBrandLookbackDays } from "@/server/brand-window";
+import { resolveDashboardModelScope } from "@/server/models-core";
 import { parseTagFilter } from "@/server/prompt-resolution";
 import { planPromptSave } from "@/server/prompt-save";
 import { toResponse } from "@/server/responses";
@@ -168,16 +169,19 @@ export const getPromptsSummaryFn = createServerFn({ method: "GET" })
 
 		const webSearchEnabled = data.webSearchEnabled != null ? data.webSearchEnabled === "true" : undefined;
 
+		const modelScope = resolveDashboardModelScope(data.brandId, data.model);
 		const [summaryData, firstEvaluatedData] = await Promise.all([
-			getPerPromptRunStats({
-				brandId: data.brandId,
-				from: fromDateStr,
-				to: toDateStr,
-				timezone,
-				promptIds,
-				model: data.model,
-				webSearchEnabled,
-			}),
+			modelScope.then((scope) =>
+				getPerPromptRunStats({
+					brandId: data.brandId,
+					from: fromDateStr,
+					to: toDateStr,
+					timezone,
+					promptIds,
+					...scope,
+					webSearchEnabled,
+				}),
+			),
 			getPromptsFirstEvaluatedAt(data.brandId, promptIds),
 		]);
 
