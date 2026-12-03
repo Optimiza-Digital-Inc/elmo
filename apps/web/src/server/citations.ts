@@ -1,5 +1,5 @@
 /** Server functions for citation data. */
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import {
 	CITATION_CATEGORIES,
 	CITATION_PAGE_TYPES,
@@ -469,64 +469,66 @@ export const getCitationChannelsFn = createServerFn({ method: "GET" })
 		return readChannels(await resolveCitationScope(data));
 	});
 
-export async function readCitationAnalysis(
-	brandId: string,
-	window: { from: string; to: string },
-	filters: { model?: string; tags?: string; domain?: string },
-) {
-	const resolved = await resolveCitationScope({ brandId, lookback: "1m", ...filters }, window);
-	if (filters.domain) {
-		const domain = cleanAndValidateDomain(filters.domain);
-		const rows = domain && resolved.scope.promptIds.length ? await getCitationFlowRows(resolved.scope, domain) : [];
-		return { brandId, flow: buildCitationFlow({ rows, domain: domain ?? "" }) };
-	}
+export const readCitationAnalysis = createServerOnlyFn(
+	async (
+		brandId: string,
+		window: { from: string; to: string },
+		filters: { model?: string; tags?: string; domain?: string },
+	) => {
+		const resolved = await resolveCitationScope({ brandId, lookback: "1m", ...filters }, window);
+		if (filters.domain) {
+			const domain = cleanAndValidateDomain(filters.domain);
+			const rows = domain && resolved.scope.promptIds.length ? await getCitationFlowRows(resolved.scope, domain) : [];
+			return { brandId, flow: buildCitationFlow({ rows, domain: domain ?? "" }) };
+		}
 
-	const [report, channels, totals] = await Promise.all([
-		readCitations(resolved),
-		readChannels(resolved),
-		resolved.scope.promptIds.length
-			? getCitationTotals(resolved.scope)
-			: { citations: 0, uniqueDomains: 0, uniqueUrls: 0 },
-	]);
-	const {
-		googleModule,
-		availableTags,
-		categoryCounts,
-		pageTypeDistribution,
-		whatsChanged,
-		competitorOnlyPrompts,
-		subreddits,
-	} = report;
-	return {
-		brandId,
-		analysis: {
-			totals,
-			tags: availableTags,
+		const [report, channels, totals] = await Promise.all([
+			readCitations(resolved),
+			readChannels(resolved),
+			resolved.scope.promptIds.length
+				? getCitationTotals(resolved.scope)
+				: { citations: 0, uniqueDomains: 0, uniqueUrls: 0 },
+		]);
+		const {
+			googleModule,
+			availableTags,
 			categoryCounts,
 			pageTypeDistribution,
-			citationTimeSeries: report.citationTimeSeries.map(({ date, ...shares }) => ({ date, shares })),
-			pageTypeTimeSeries: report.pageTypeTimeSeries.map(({ date, ...shares }) => ({ date, shares })),
 			whatsChanged,
-			competitorOnlyPrompts: competitorOnlyPrompts.slice(0, 20),
+			competitorOnlyPrompts,
 			subreddits,
-			channels,
-			google: {
-				shopping: {
-					...googleModule.shopping,
-					products: googleModule.shopping.products
-						.slice(0, 10)
-						.map(({ prompts, ...product }) => ({ ...product, promptCount: prompts.length })),
-				},
-				search: {
-					...googleModule.search,
-					queries: googleModule.search.queries
-						.slice(0, 10)
-						.map(({ prompts, ...query }) => ({ ...query, promptCount: prompts.length })),
+		} = report;
+		return {
+			brandId,
+			analysis: {
+				totals,
+				tags: availableTags,
+				categoryCounts,
+				pageTypeDistribution,
+				citationTimeSeries: report.citationTimeSeries.map(({ date, ...shares }) => ({ date, shares })),
+				pageTypeTimeSeries: report.pageTypeTimeSeries.map(({ date, ...shares }) => ({ date, shares })),
+				whatsChanged,
+				competitorOnlyPrompts: competitorOnlyPrompts.slice(0, 20),
+				subreddits,
+				channels,
+				google: {
+					shopping: {
+						...googleModule.shopping,
+						products: googleModule.shopping.products
+							.slice(0, 10)
+							.map(({ prompts, ...product }) => ({ ...product, promptCount: prompts.length })),
+					},
+					search: {
+						...googleModule.search,
+						queries: googleModule.search.queries
+							.slice(0, 10)
+							.map(({ prompts, ...query }) => ({ ...query, promptCount: prompts.length })),
+					},
 				},
 			},
-		},
-	};
-}
+		};
+	},
+);
 
 const listPageSchema = {
 	search: z.string().max(200).optional(),
