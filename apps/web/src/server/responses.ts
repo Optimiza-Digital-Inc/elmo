@@ -1,5 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import { db } from "@workspace/lib/db/db";
+import { promptRuns, prompts, runExtractions, runMentions } from "@workspace/lib/db/schema";
 import { extractorFor, extractTextContent } from "@workspace/lib/text-extraction";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireBrandSession } from "@/lib/auth/helpers";
 import { lookbackSchema } from "@/lib/lookback";
@@ -77,7 +80,38 @@ export const getResponseSentimentCountsFn = createServerFn({ method: "GET" })
 	.validator(searchScopeSchema)
 	.handler(async ({ data }) => getResponseSentimentCounts((await resolveSearch(data)).scope));
 
-export function toResponse(row: ResponseMatchRow) {
+export const getRecordedResponseFn = createServerFn({ method: "GET" })
+	.validator(z.object({ brandId: z.string(), runId: z.uuid() }))
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		const [row] = await db
+			.select({ run: promptRuns, promptValue: prompts.value, extraction: runExtractions, mentions: runMentions })
+			.from(promptRuns)
+			.innerJoin(prompts, and(eq(prompts.id, promptRuns.promptId), eq(prompts.brandId, promptRuns.brandId)))
+			.leftJoin(runExtractions, eq(runExtractions.runId, promptRuns.id))
+			.leftJoin(runMentions, eq(runMentions.runId, promptRuns.id))
+			.where(and(eq(promptRuns.brandId, data.brandId), eq(promptRuns.id, data.runId)))
+			.limit(1);
+		if (!row) return null;
+		const { run, extraction, mentions } = row;
+		const response = toResponse({
+			id: run.id,
+			prompt_id: run.promptId,
+			model: run.model,
+			provider: run.provider,
+			version: run.version,
+			web_queries: run.webQueries,
+			brand_mentioned: mentions?.brandMentioned ?? false,
+			competitors_mentioned: mentions?.competitorsMentioned ?? [],
+			assessments: extraction?.textContent ? (mentions?.assessments ?? null) : null,
+			raw_output: run.rawOutput,
+			text_content: extraction?.textContent ?? null,
+			created_at: run.createdAt.toISOString(),
+		});
+		return { ...response, promptValue: row.promptValue, followUp: extraction?.followUpExcerpt ?? null };
+	});
+
+export function toResponse(row: Omit<ResponseMatchRow, "matched">) {
 	return {
 		id: row.id,
 		promptId: row.prompt_id,

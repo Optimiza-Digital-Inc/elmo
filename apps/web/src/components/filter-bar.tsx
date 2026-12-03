@@ -319,7 +319,7 @@ export function FilterBar({
 	searching,
 	extraControls,
 }: {
-	availableTags: readonly string[];
+	availableTags?: readonly string[];
 	trackedTargets: TrackedTarget[];
 	showSearch: boolean;
 	searchPlaceholder?: string;
@@ -338,7 +338,7 @@ export function FilterBar({
 		<div className="flex flex-wrap items-center justify-between gap-2">
 			<div className="flex flex-wrap items-center gap-1.5">
 				{showModelSelector && <ModelDropdown trackedTargets={trackedTargets} />}
-				<TagsDropdown availableTags={availableTags} />
+				{availableTags && <TagsDropdown availableTags={availableTags} />}
 				<LookbackDropdown />
 				{extraControls}
 				<ResultCount count={resultCount} total={resultTotal} />

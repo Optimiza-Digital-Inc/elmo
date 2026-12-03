@@ -37,6 +37,7 @@ export function ResponseCard({
 	highlight,
 	brandName,
 	domainFor,
+	expanded = false,
 }: {
 	run: ResponseCardRun;
 	text: string;
@@ -44,6 +45,7 @@ export function ResponseCard({
 	prompt?: ReactNode;
 	brandName?: string;
 	domainFor: (name: string) => string | undefined;
+	expanded?: boolean;
 }) {
 	const [selected, setSelected] = useState<string | null>(null);
 	const companies = mentionedCompanies(run, text, brandName);
@@ -103,7 +105,11 @@ export function ResponseCard({
 
 				<div>
 					<span className="text-xs text-muted-foreground block mb-1.5">LLM Response</span>
-					<div ref={answerRef} className="rounded-md border bg-muted/30 p-4 max-h-64 overflow-auto">
+					<div
+						ref={answerRef}
+						dir={expanded ? "auto" : undefined}
+						className={cn("rounded-md border bg-muted/30 p-4 overflow-auto", !expanded && "max-h-64")}
+					>
 						<ResponseMarkdown highlight={highlight} markRange={markRange}>
 							{text}
 						</ResponseMarkdown>

@@ -1,6 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
+import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
+import { z } from "zod";
 import { BrandPromptLink } from "@/components/brand-prompt-link";
 import { ALL_MODELS_VALUE, FilterBar } from "@/components/filter-bar";
 import { ListPagination } from "@/components/list-pagination";
@@ -14,23 +18,95 @@ import { useCrispChat } from "@/hooks/use-crisp-chat";
 import { joinTags, splitTags, useListFilters } from "@/hooks/use-list-filters";
 import { usePromptsSummary } from "@/hooks/use-prompts-summary";
 import { useResponseSearch, useResponseSentimentCounts } from "@/hooks/use-responses";
+import { useBrandParams } from "@/hooks/use-route-params";
 import { type SentimentSearch, useSentimentSearch, validateSentimentSearch } from "@/hooks/use-sentiment-search";
 import { useSiteIcons } from "@/hooks/use-site-icons";
 import { pageHead } from "@/lib/route-head";
+import { getRecordedResponseFn } from "@/server/responses";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/responses")({
 	staticData: { crumb: "Responses" },
 	// Comma-joined IDs, like `tags`, so a filtered view stays linkable.
 	validateSearch: (search: Record<string, unknown>): ResponsesSearch => ({
 		prompts: typeof search.prompts === "string" && search.prompts ? search.prompts : undefined,
+		runId: z.uuid().safeParse(search.runId).data,
 		...validateSentimentSearch(search),
 	}),
 	head: pageHead({ description: "Read and search every AI answer to your prompts." }),
-	component: ResponsesPage,
+	component: ResponsesRoute,
 });
 
 interface ResponsesSearch extends SentimentSearch {
 	prompts?: string;
+	runId?: string;
+}
+
+function ResponsesRoute() {
+	const runId = Route.useSearch({ select: (search) => search.runId });
+	return runId ? <RecordedResponse runId={runId} /> : <ResponsesPage />;
+}
+
+function RecordedResponse({ runId }: { runId: string }) {
+	const brandId = useBrandId();
+	const params = useBrandParams();
+	const { data: brand } = useBrand(brandId);
+	const { domainFor } = useSiteIcons(brandId);
+	const { data, isPending, isError, refetch } = useQuery({
+		queryKey: ["recorded-response", brandId, runId],
+		queryFn: () => getRecordedResponseFn({ data: { brandId, runId } }),
+	});
+	return (
+		<PageHeader title="Recorded Answer" subtitle="The answer returned by the AI engine for this prompt.">
+			<div className="space-y-4 pb-8">
+				<Link
+					to="/app/org/$org/brand/$brand/follow-up-topics"
+					params={params}
+					className={buttonVariants({ variant: "ghost", size: "sm" })}
+				>
+					<ArrowLeft aria-hidden /> Follow-Up Topics
+				</Link>
+				{isPending ? (
+					<ResponseCardSkeletons count={1} />
+				) : isError ? (
+					<div className="space-y-2 text-sm text-muted-foreground">
+						<p>Couldn't load this recorded answer.</p>
+						<Button variant="outline" size="sm" onClick={() => refetch()}>
+							Try Again
+						</Button>
+					</div>
+				) : !data ? (
+					<EmptyState message="This recorded answer is unavailable." />
+				) : (
+					<>
+						{data.followUp && (
+							<div className="space-y-2 rounded-xl border bg-muted/40 p-4">
+								<h2 className="text-sm font-medium">Follow-Up Topic</h2>
+								<p dir="auto" className="whitespace-pre-line break-words text-start">
+									{data.followUp}
+								</p>
+							</div>
+						)}
+						<ResponseCard
+							run={data}
+							text={data.textContent}
+							prompt={
+								<BrandPromptLink
+									promptId={data.promptId}
+									search={{ tab: "responses" }}
+									className="font-medium hover:underline"
+								>
+									<bdi>{data.promptValue}</bdi>
+								</BrandPromptLink>
+							}
+							brandName={brand?.name}
+							domainFor={domainFor}
+							expanded
+						/>
+					</>
+				)}
+			</div>
+		</PageHeader>
+	);
 }
 
 function ResponsesPage() {
