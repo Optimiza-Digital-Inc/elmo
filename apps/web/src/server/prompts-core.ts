@@ -4,6 +4,7 @@
  */
 
 import { selectPremiumModels } from "@workspace/config/plans";
+import { dedupeKey } from "@workspace/lib/bulk-prompts";
 import { db } from "@workspace/lib/db/db";
 import type { DbConnection } from "@workspace/lib/db/db-connection";
 import { citations, promptRuns, prompts } from "@workspace/lib/db/schema";
@@ -15,6 +16,8 @@ import { z } from "zod";
 import { createPromptJobScheduler, removePromptJobScheduler } from "@/lib/job-scheduler";
 
 export const MAX_PROMPT_BATCH = 100;
+
+export class DuplicatePromptError extends Error {}
 
 export class PromptNotFoundError extends Error {
 	constructor(public readonly promptId: string) {
@@ -153,7 +156,11 @@ export async function requirePrompt(promptId: string): Promise<Prompt> {
 
 /** One delta against both pools in one transaction, so a batch that would
  * overrun a limit creates nothing. */
-export async function createPrompts(brand: PromptBrand, input: Omit<BulkPromptInput, "brandId">): Promise<Prompt[]> {
+export async function createPrompts(
+	brand: PromptBrand,
+	input: Omit<BulkPromptInput, "brandId">,
+	rejectDuplicate = false,
+): Promise<Prompt[]> {
 	const parsed = bulkPromptInputSchema.omit({ brandId: true }).parse(input);
 	const rows = parsed.prompts.map((prompt) => ({
 		brandId: brand.id,
@@ -167,6 +174,15 @@ export async function createPrompts(brand: PromptBrand, input: Omit<BulkPromptIn
 	// Under the lock, so two batches cannot both spend the last slot.
 	const enabled = rows.filter((row) => row.enabled);
 	const created = await withQuotaLock(brand.organizationId, async (tx) => {
+		if (rejectDuplicate) {
+			const existing = await tx.select({ value: prompts.value }).from(prompts).where(eq(prompts.brandId, brand.id));
+			const keys = new Set(existing.map(({ value }) => dedupeKey(value)));
+			for (const { value } of rows) {
+				const key = dedupeKey(value);
+				if (keys.has(key)) throw new DuplicatePromptError("This prompt already exists for the brand.");
+				keys.add(key);
+			}
+		}
 		await assertPromptSaveAllowed(
 			brand.organizationId,
 			{

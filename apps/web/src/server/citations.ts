@@ -26,7 +26,7 @@ import { z } from "zod";
 import { requireBrandSession } from "@/lib/auth/helpers";
 import { applyPerPromptKeyedLVCF, citationDateWindow } from "@/lib/chart-utils";
 import { buildChannelMix, type ChannelMix } from "@/lib/citation-channels";
-import type { CitationFlowRow } from "@/lib/citation-flow";
+import { buildCitationFlow, type CitationFlowRow } from "@/lib/citation-flow";
 import {
 	type CitationClassTotalRow,
 	type CitationDomainStatsRow,
@@ -36,6 +36,7 @@ import {
 	getCitationDomainPage,
 	getCitationFlowRows,
 	getCitationSummary,
+	getCitationTotals,
 	getCitationUrlPage,
 	type OwnedDomains,
 } from "@/lib/citation-read";
@@ -265,10 +266,19 @@ const citationFiltersSchema = z.object({
 type CitationFilters = z.infer<typeof citationFiltersSchema>;
 
 /** All UTC, so the server's zone doesn't matter. */
-async function resolveCitationScope(data: CitationFilters) {
-	const days = await resolveBrandLookbackDays(data.brandId, data.lookback);
+async function resolveCitationScope(data: CitationFilters, instants?: { from: string; to: string }) {
 	const endDate = customRangeEnd(data.lookback);
-	const window = citationDateWindow(endDate ? new Date(`${endDate}T00:00:00Z`) : new Date(), days);
+	const lastDay = instants
+		? new Date(Date.parse(instants.to) - 1)
+		: endDate
+			? new Date(`${endDate}T00:00:00Z`)
+			: new Date();
+	const days = instants
+		? Math.round(
+				(Date.parse(lastDay.toISOString().slice(0, 10)) - Date.parse(instants.from.slice(0, 10))) / 86_400_000,
+			) + 1
+		: await resolveBrandLookbackDays(data.brandId, data.lookback);
+	const window = citationDateWindow(lastDay, days);
 
 	const [brandResult, competitorsList, allPrompts] = await Promise.all([
 		db.select().from(brands).where(eq(brands.id, data.brandId)).limit(1),
@@ -290,8 +300,8 @@ async function resolveCitationScope(data: CitationFilters) {
 	const promptIds = tagFilter.length > 0 ? promptIdsMatchingTags(allPrompts, tagFilter) : allPrompts.map((p) => p.id);
 	const scope = {
 		brandId: data.brandId,
-		from: window.fromDateStr,
-		to: window.toDateStr,
+		from: instants?.from ?? window.fromDateStr,
+		to: instants?.to ?? window.toDateStr,
 		timezone: "UTC",
 		promptIds,
 		model: data.model,
@@ -306,7 +316,13 @@ async function resolveCitationScope(data: CitationFilters) {
 		competitorDomains,
 		owned,
 		scope,
-		previousScope: { ...scope, from: window.prevFromDateStr, to: window.prevToDateStr },
+		previousScope: {
+			...scope,
+			from: instants
+				? new Date(2 * Date.parse(instants.from) - Date.parse(instants.to)).toISOString()
+				: window.prevFromDateStr,
+			to: instants?.from ?? window.prevToDateStr,
+		},
 	};
 }
 
@@ -336,114 +352,181 @@ function emptyCitationsResult(
 	};
 }
 
+async function readCitations(resolved: Awaited<ReturnType<typeof resolveCitationScope>>): Promise<CitationsResult> {
+	const { brand, competitorsList, allPrompts, brandDomains, competitorDomains, owned, scope, previousScope } = resolved;
+
+	const userTags = new Set(allPrompts.flatMap((prompt) => prompt.tags || []));
+	const availableTags = [
+		SYSTEM_TAGS.BRANDED,
+		SYSTEM_TAGS.UNBRANDED,
+		...[...userTags]
+			.filter((tag) => tag.toLowerCase() !== SYSTEM_TAGS.BRANDED && tag.toLowerCase() !== SYSTEM_TAGS.UNBRANDED)
+			.sort(),
+	];
+	const competitorSummary = competitorsList.map((c) => ({ id: c.id, name: c.name, domains: c.domains }));
+	if (scope.promptIds.length === 0) return emptyCitationsResult(availableTags, competitorSummary, resolved.days);
+
+	const [summary, perPromptDailyClasses, googlePages, promptDomains] = await Promise.all([
+		getCitationSummary(scope, previousScope, owned, {
+			minCount: MIN_COUNT_FOR_WHATS_CHANGED,
+			limit: WHATS_CHANGED_LIMIT,
+		}),
+		getPerPromptDailyCitationClasses(scope, owned),
+		getPerPromptGooglePages(scope),
+		getPerPromptCitationDomains(scope),
+	]);
+
+	const categorizeDomain = (domain: string): CitationCategory =>
+		categorizeDomainShared(domain, brandDomains, competitorDomains);
+	const { categoryCounts, totalCitations, pageTypeDistribution } = tallyClasses(summary.classes);
+	const whatsChanged = buildWhatsChanged(summary, brandDomains, competitorDomains, categorizeDomain);
+
+	// Google AI Mode module: Shopping products (brand vs competitor) + search
+	// queries, each tied to the prompts that triggered them.
+	const promptsById = new Map(allPrompts.map((prompt) => [prompt.id, prompt]));
+	const promptValue = (id: string) => promptsById.get(id)?.value;
+	const googleModule = buildGoogleModule(
+		googlePages,
+		brand?.name ?? "",
+		competitorsList.map((c) => ({ id: c.id, name: c.name })),
+		promptValue,
+	);
+
+	const timeSeriesArgs = {
+		rows: perPromptDailyClasses,
+		dateRange: resolved.dateRange,
+		cadenceHours: brand?.delayOverrideHours,
+	};
+	const citationTimeSeries = buildClassTimeSeries({
+		...timeSeriesArgs,
+		keyFor: (resolvedClass) => resolvedClass.category,
+		allKeys: CITATION_CATEGORIES,
+		emptyCounts: emptyCategoryCounts,
+	});
+	const pageTypeTimeSeries = buildClassTimeSeries({
+		...timeSeriesArgs,
+		keyFor: (resolvedClass) => resolvedClass.pageType,
+		allKeys: CITATION_PAGE_TYPES,
+		emptyCounts: emptyPageTypeCounts,
+	});
+
+	return {
+		days: resolved.days,
+		totalCitations,
+		uniqueDomains: summary.uniqueDomains,
+		categoryCounts,
+		pageTypeDistribution,
+		googleModule,
+		subreddits: summarizeSubreddits(
+			summary.redditPages.map((page) => ({
+				url: page.url,
+				title: page.title ?? undefined,
+				count: page.count,
+				isNew: page.is_new,
+			})),
+			whatsChanged.droppedUrls.filter((url) => isRedditDomain(url.domain)).map((url) => url.url),
+		),
+		availableTags,
+		citationTimeSeries,
+		pageTypeTimeSeries,
+		competitors: competitorSummary,
+		competitorOnlyPrompts: buildCompetitorOnlyPrompts({
+			pages: promptDomains,
+			competitorsList,
+			promptValue,
+			categorizeDomain,
+		}),
+		whatsChanged,
+	};
+}
+
+async function readChannels({
+	scope,
+	brand,
+	brandDomains,
+	competitorsList,
+}: Awaited<ReturnType<typeof resolveCitationScope>>): Promise<ChannelMix> {
+	if (scope.promptIds.length === 0) return { totalCitations: 0, subjects: [], overall: {}, channels: [] };
+	return buildChannelMix({
+		rows: await getCitationChannelRows(scope),
+		brand: { name: brand?.name ?? "", domains: [...brandDomains] },
+		competitors: competitorsList.map((c) => ({ id: c.id, name: c.name, domains: c.domains })),
+	});
+}
+
 export const getCitationsFn = createServerFn({ method: "GET" })
 	.validator(citationFiltersSchema)
-	.handler(async ({ data }): Promise<CitationsResult> => {
+	.handler(async ({ data }) => {
 		await requireBrandSession(data.brandId);
-		const resolved = await resolveCitationScope(data);
-		const { brand, competitorsList, allPrompts, brandDomains, competitorDomains, owned, scope, previousScope } =
-			resolved;
-
-		const userTags = new Set(allPrompts.flatMap((prompt) => prompt.tags || []));
-		const availableTags = [
-			SYSTEM_TAGS.BRANDED,
-			SYSTEM_TAGS.UNBRANDED,
-			...[...userTags]
-				.filter((tag) => tag.toLowerCase() !== SYSTEM_TAGS.BRANDED && tag.toLowerCase() !== SYSTEM_TAGS.UNBRANDED)
-				.sort(),
-		];
-		const competitorSummary = competitorsList.map((c) => ({ id: c.id, name: c.name, domains: c.domains }));
-		if (scope.promptIds.length === 0) return emptyCitationsResult(availableTags, competitorSummary, resolved.days);
-
-		const [summary, perPromptDailyClasses, googlePages, promptDomains] = await Promise.all([
-			getCitationSummary(scope, previousScope, owned, {
-				minCount: MIN_COUNT_FOR_WHATS_CHANGED,
-				limit: WHATS_CHANGED_LIMIT,
-			}),
-			getPerPromptDailyCitationClasses(scope, owned),
-			getPerPromptGooglePages(scope),
-			getPerPromptCitationDomains(scope),
-		]);
-
-		const categorizeDomain = (domain: string): CitationCategory =>
-			categorizeDomainShared(domain, brandDomains, competitorDomains);
-		const { categoryCounts, totalCitations, pageTypeDistribution } = tallyClasses(summary.classes);
-		const whatsChanged = buildWhatsChanged(summary, brandDomains, competitorDomains, categorizeDomain);
-
-		// Google AI Mode module: Shopping products (brand vs competitor) + search
-		// queries, each tied to the prompts that triggered them.
-		const promptsById = new Map(allPrompts.map((prompt) => [prompt.id, prompt]));
-		const promptValue = (id: string) => promptsById.get(id)?.value;
-		const googleModule = googleModuleTotals(
-			buildGoogleModule(
-				googlePages,
-				brand?.name ?? "",
-				competitorsList.map((c) => ({ id: c.id, name: c.name })),
-				promptValue,
-			),
-		);
-
-		const timeSeriesArgs = {
-			rows: perPromptDailyClasses,
-			dateRange: resolved.dateRange,
-			cadenceHours: brand?.delayOverrideHours,
-		};
-		const citationTimeSeries = buildClassTimeSeries({
-			...timeSeriesArgs,
-			keyFor: (resolvedClass) => resolvedClass.category,
-			allKeys: CITATION_CATEGORIES,
-			emptyCounts: emptyCategoryCounts,
-		});
-		const pageTypeTimeSeries = buildClassTimeSeries({
-			...timeSeriesArgs,
-			keyFor: (resolvedClass) => resolvedClass.pageType,
-			allKeys: CITATION_PAGE_TYPES,
-			emptyCounts: emptyPageTypeCounts,
-		});
-
-		return {
-			days: resolved.days,
-			totalCitations,
-			uniqueDomains: summary.uniqueDomains,
-			categoryCounts,
-			pageTypeDistribution,
-			googleModule,
-			subreddits: summarizeSubreddits(
-				summary.redditPages.map((page) => ({
-					url: page.url,
-					title: page.title ?? undefined,
-					count: page.count,
-					isNew: page.is_new,
-				})),
-				whatsChanged.droppedUrls.filter((url) => isRedditDomain(url.domain)).map((url) => url.url),
-			),
-			availableTags,
-			citationTimeSeries,
-			pageTypeTimeSeries,
-			competitors: competitorSummary,
-			competitorOnlyPrompts: buildCompetitorOnlyPrompts({
-				pages: promptDomains,
-				competitorsList,
-				promptValue,
-				categorizeDomain,
-			}),
-			whatsChanged,
-		};
+		const report = await readCitations(await resolveCitationScope(data));
+		return { ...report, googleModule: googleModuleTotals(report.googleModule) };
 	});
 
 export const getCitationChannelsFn = createServerFn({ method: "GET" })
 	.validator(citationFiltersSchema)
-	.handler(async ({ data }): Promise<ChannelMix> => {
+	.handler(async ({ data }) => {
 		await requireBrandSession(data.brandId);
-		const { scope, brand, brandDomains, competitorsList } = await resolveCitationScope(data);
-		if (scope.promptIds.length === 0) return { totalCitations: 0, subjects: [], overall: {}, channels: [] };
-
-		return buildChannelMix({
-			rows: await getCitationChannelRows(scope),
-			brand: { name: brand?.name ?? "", domains: [...brandDomains] },
-			competitors: competitorsList.map((c) => ({ id: c.id, name: c.name, domains: c.domains })),
-		});
+		return readChannels(await resolveCitationScope(data));
 	});
+
+export async function readCitationAnalysis(
+	brandId: string,
+	window: { from: string; to: string },
+	filters: { model?: string; tags?: string; domain?: string },
+) {
+	const resolved = await resolveCitationScope({ brandId, lookback: "1m", ...filters }, window);
+	if (filters.domain) {
+		const domain = cleanAndValidateDomain(filters.domain);
+		const rows = domain && resolved.scope.promptIds.length ? await getCitationFlowRows(resolved.scope, domain) : [];
+		return { brandId, flow: buildCitationFlow({ rows, domain: domain ?? "" }) };
+	}
+
+	const [report, channels, totals] = await Promise.all([
+		readCitations(resolved),
+		readChannels(resolved),
+		resolved.scope.promptIds.length
+			? getCitationTotals(resolved.scope)
+			: { citations: 0, uniqueDomains: 0, uniqueUrls: 0 },
+	]);
+	const {
+		googleModule,
+		availableTags,
+		categoryCounts,
+		pageTypeDistribution,
+		whatsChanged,
+		competitorOnlyPrompts,
+		subreddits,
+	} = report;
+	return {
+		brandId,
+		analysis: {
+			totals,
+			tags: availableTags,
+			categoryCounts,
+			pageTypeDistribution,
+			citationTimeSeries: report.citationTimeSeries.map(({ date, ...shares }) => ({ date, shares })),
+			pageTypeTimeSeries: report.pageTypeTimeSeries.map(({ date, ...shares }) => ({ date, shares })),
+			whatsChanged,
+			competitorOnlyPrompts: competitorOnlyPrompts.slice(0, 20),
+			subreddits,
+			channels,
+			google: {
+				shopping: {
+					...googleModule.shopping,
+					products: googleModule.shopping.products
+						.slice(0, 10)
+						.map(({ prompts, ...product }) => ({ ...product, promptCount: prompts.length })),
+				},
+				search: {
+					...googleModule.search,
+					queries: googleModule.search.queries
+						.slice(0, 10)
+						.map(({ prompts, ...query }) => ({ ...query, promptCount: prompts.length })),
+				},
+			},
+		},
+	};
+}
 
 const listPageSchema = {
 	search: z.string().max(200).optional(),

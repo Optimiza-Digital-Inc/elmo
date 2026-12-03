@@ -37,6 +37,7 @@ import { Route as AuthedAppNewRouteImport } from './routes/_authed/app/new'
 import { Route as AuthedReportsIndexRouteImport } from './routes/_authed/reports/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiHealthIndexRouteImport } from './routes/api/health/index'
+import { Route as ApiInternalGatewayGeoRouteImport } from './routes/api/internal/gateway-geo'
 import { Route as ApiManifestIndexRouteImport } from './routes/api/manifest/index'
 import { Route as ApiMcpSplatRouteImport } from './routes/api/mcp/$'
 import { Route as ApiOgIndexRouteImport } from './routes/api/og/index'
@@ -65,8 +66,10 @@ import { Route as AuthedAppOrgOrgNewRouteImport } from './routes/_authed/app/org
 import { Route as AuthedAppOrgOrgSettingsRouteImport } from './routes/_authed/app/org/$org/settings'
 import { Route as ApiPlausibleJsScriptIndexRouteImport } from './routes/api/plausible/js/script/index'
 import { Route as ApiV1BrandsBrandIdAnalyticsRouteImport } from './routes/api/v1/brands/$brandId/analytics'
+import { Route as ApiV1BrandsBrandIdCompetitorDiscoveryRouteImport } from './routes/api/v1/brands/$brandId/competitor-discovery'
 import { Route as ApiV1BrandsBrandIdOpportunitiesRouteImport } from './routes/api/v1/brands/$brandId/opportunities'
 import { Route as ApiV1BrandsBrandIdPromptPerformanceRouteImport } from './routes/api/v1/brands/$brandId/prompt-performance'
+import { Route as ApiV1BrandsBrandIdPromptSuggestionsRouteImport } from './routes/api/v1/brands/$brandId/prompt-suggestions'
 import { Route as ApiV1BrandsBrandIdQueryFanoutRouteImport } from './routes/api/v1/brands/$brandId/query-fanout'
 import { Route as ApiV1OrganizationsOrganizationIdBillingRouteImport } from './routes/api/v1/organizations/$organizationId/billing'
 import { Route as ApiV1PromptsPromptIdSnapshotRouteImport } from './routes/api/v1/prompts/$promptId/snapshot'
@@ -79,6 +82,7 @@ import { Route as AuthedAppOrgOrgSettingsBrandsRouteImport } from './routes/_aut
 import { Route as AuthedAppOrgOrgSettingsMcpRouteImport } from './routes/_authed/app/org/$org/settings/mcp'
 import { Route as AuthedAppOrgOrgSettingsMembersRouteImport } from './routes/_authed/app/org/$org/settings/members'
 import { Route as AuthedAppOrgOrgSettingsSkillRouteImport } from './routes/_authed/app/org/$org/settings/skill'
+import { Route as ApiV1BrandsBrandIdCitationsAnalysisRouteImport } from './routes/api/v1/brands/$brandId/citations/analysis'
 import { Route as ApiV1BrandsBrandIdCitationsDomainsRouteImport } from './routes/api/v1/brands/$brandId/citations/domains'
 import { Route as ApiV1BrandsBrandIdCitationsUrlsRouteImport } from './routes/api/v1/brands/$brandId/citations/urls'
 import { Route as ApiV1BrandsBrandIdTagsIndexRouteImport } from './routes/api/v1/brands/$brandId/tags/index'
@@ -247,6 +251,11 @@ const ApiHealthIndexRoute = ApiHealthIndexRouteImport.update({
   path: '/api/health/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalGatewayGeoRoute = ApiInternalGatewayGeoRouteImport.update({
+  id: '/api/internal/gateway-geo',
+  path: '/api/internal/gateway-geo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiManifestIndexRoute = ApiManifestIndexRouteImport.update({
   id: '/api/manifest/',
   path: '/api/manifest/',
@@ -392,6 +401,12 @@ const ApiV1BrandsBrandIdAnalyticsRoute =
     path: '/analytics',
     getParentRoute: () => ApiV1BrandsBrandIdRoute,
   } as any)
+const ApiV1BrandsBrandIdCompetitorDiscoveryRoute =
+  ApiV1BrandsBrandIdCompetitorDiscoveryRouteImport.update({
+    id: '/competitor-discovery',
+    path: '/competitor-discovery',
+    getParentRoute: () => ApiV1BrandsBrandIdRoute,
+  } as any)
 const ApiV1BrandsBrandIdOpportunitiesRoute =
   ApiV1BrandsBrandIdOpportunitiesRouteImport.update({
     id: '/opportunities',
@@ -402,6 +417,12 @@ const ApiV1BrandsBrandIdPromptPerformanceRoute =
   ApiV1BrandsBrandIdPromptPerformanceRouteImport.update({
     id: '/prompt-performance',
     path: '/prompt-performance',
+    getParentRoute: () => ApiV1BrandsBrandIdRoute,
+  } as any)
+const ApiV1BrandsBrandIdPromptSuggestionsRoute =
+  ApiV1BrandsBrandIdPromptSuggestionsRouteImport.update({
+    id: '/prompt-suggestions',
+    path: '/prompt-suggestions',
     getParentRoute: () => ApiV1BrandsBrandIdRoute,
   } as any)
 const ApiV1BrandsBrandIdQueryFanoutRoute =
@@ -475,6 +496,12 @@ const AuthedAppOrgOrgSettingsSkillRoute =
     id: '/skill',
     path: '/skill',
     getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
+  } as any)
+const ApiV1BrandsBrandIdCitationsAnalysisRoute =
+  ApiV1BrandsBrandIdCitationsAnalysisRouteImport.update({
+    id: '/citations/analysis',
+    path: '/citations/analysis',
+    getParentRoute: () => ApiV1BrandsBrandIdRoute,
   } as any)
 const ApiV1BrandsBrandIdCitationsDomainsRoute =
   ApiV1BrandsBrandIdCitationsDomainsRouteImport.update({
@@ -631,6 +658,7 @@ export interface FileRoutesByFullPath {
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/internal/gateway-geo': typeof ApiInternalGatewayGeoRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -663,8 +691,10 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
+  '/api/v1/brands/$brandId/competitor-discovery': typeof ApiV1BrandsBrandIdCompetitorDiscoveryRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
+  '/api/v1/brands/$brandId/prompt-suggestions': typeof ApiV1BrandsBrandIdPromptSuggestionsRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
@@ -678,6 +708,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/api/v1/brands/$brandId/citations/analysis': typeof ApiV1BrandsBrandIdCitationsAnalysisRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
   '/api/v1/prompts/$promptId/runs/$runId': typeof ApiV1PromptsPromptIdRunsRunIdRoute
@@ -721,6 +752,7 @@ export interface FileRoutesByTo {
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/internal/gateway-geo': typeof ApiInternalGatewayGeoRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -751,8 +783,10 @@ export interface FileRoutesByTo {
   '/api/v1/reports': typeof ApiV1ReportsIndexRoute
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
+  '/api/v1/brands/$brandId/competitor-discovery': typeof ApiV1BrandsBrandIdCompetitorDiscoveryRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
+  '/api/v1/brands/$brandId/prompt-suggestions': typeof ApiV1BrandsBrandIdPromptSuggestionsRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
@@ -765,6 +799,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/api/v1/brands/$brandId/citations/analysis': typeof ApiV1BrandsBrandIdCitationsAnalysisRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
   '/api/v1/prompts/$promptId/runs/$runId': typeof ApiV1PromptsPromptIdRunsRunIdRoute
@@ -813,6 +848,7 @@ export interface FileRoutesById {
   '/_authed/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/_authed/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/internal/gateway-geo': typeof ApiInternalGatewayGeoRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -845,8 +881,10 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/_authed/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
+  '/api/v1/brands/$brandId/competitor-discovery': typeof ApiV1BrandsBrandIdCompetitorDiscoveryRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
+  '/api/v1/brands/$brandId/prompt-suggestions': typeof ApiV1BrandsBrandIdPromptSuggestionsRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
@@ -860,6 +898,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/_authed/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/_authed/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/api/v1/brands/$brandId/citations/analysis': typeof ApiV1BrandsBrandIdCitationsAnalysisRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
   '/api/v1/prompts/$promptId/runs/$runId': typeof ApiV1PromptsPromptIdRunsRunIdRoute
@@ -908,6 +947,7 @@ export interface FileRouteTypes {
     | '/admin/workflows'
     | '/app/new'
     | '/api/auth/$'
+    | '/api/internal/gateway-geo'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -940,8 +980,10 @@ export interface FileRouteTypes {
     | '/app/org/$org/new'
     | '/app/org/$org/settings'
     | '/api/v1/brands/$brandId/analytics'
+    | '/api/v1/brands/$brandId/competitor-discovery'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
+    | '/api/v1/brands/$brandId/prompt-suggestions'
     | '/api/v1/brands/$brandId/query-fanout'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
@@ -955,6 +997,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings/mcp'
     | '/app/org/$org/settings/members'
     | '/app/org/$org/settings/skill'
+    | '/api/v1/brands/$brandId/citations/analysis'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
     | '/api/v1/prompts/$promptId/runs/$runId'
@@ -998,6 +1041,7 @@ export interface FileRouteTypes {
     | '/admin/workflows'
     | '/app/new'
     | '/api/auth/$'
+    | '/api/internal/gateway-geo'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -1028,8 +1072,10 @@ export interface FileRouteTypes {
     | '/api/v1/reports'
     | '/app/org/$org/new'
     | '/api/v1/brands/$brandId/analytics'
+    | '/api/v1/brands/$brandId/competitor-discovery'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
+    | '/api/v1/brands/$brandId/prompt-suggestions'
     | '/api/v1/brands/$brandId/query-fanout'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
@@ -1042,6 +1088,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings/mcp'
     | '/app/org/$org/settings/members'
     | '/app/org/$org/settings/skill'
+    | '/api/v1/brands/$brandId/citations/analysis'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
     | '/api/v1/prompts/$promptId/runs/$runId'
@@ -1089,6 +1136,7 @@ export interface FileRouteTypes {
     | '/_authed/admin/workflows'
     | '/_authed/app/new'
     | '/api/auth/$'
+    | '/api/internal/gateway-geo'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -1121,8 +1169,10 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/new'
     | '/_authed/app/org/$org/settings'
     | '/api/v1/brands/$brandId/analytics'
+    | '/api/v1/brands/$brandId/competitor-discovery'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
+    | '/api/v1/brands/$brandId/prompt-suggestions'
     | '/api/v1/brands/$brandId/query-fanout'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
@@ -1136,6 +1186,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/settings/mcp'
     | '/_authed/app/org/$org/settings/members'
     | '/_authed/app/org/$org/settings/skill'
+    | '/api/v1/brands/$brandId/citations/analysis'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
     | '/api/v1/prompts/$promptId/runs/$runId'
@@ -1174,6 +1225,7 @@ export interface RootRouteChildren {
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
   DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiInternalGatewayGeoRoute: typeof ApiInternalGatewayGeoRoute
   ApiMcpSplatRoute: typeof ApiMcpSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiV1MeRoute: typeof ApiV1MeRoute
@@ -1399,6 +1451,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/gateway-geo': {
+      id: '/api/internal/gateway-geo'
+      path: '/api/internal/gateway-geo'
+      fullPath: '/api/internal/gateway-geo'
+      preLoaderRoute: typeof ApiInternalGatewayGeoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/manifest/': {
       id: '/api/manifest/'
       path: '/api/manifest'
@@ -1595,6 +1654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1BrandsBrandIdAnalyticsRouteImport
       parentRoute: typeof ApiV1BrandsBrandIdRoute
     }
+    '/api/v1/brands/$brandId/competitor-discovery': {
+      id: '/api/v1/brands/$brandId/competitor-discovery'
+      path: '/competitor-discovery'
+      fullPath: '/api/v1/brands/$brandId/competitor-discovery'
+      preLoaderRoute: typeof ApiV1BrandsBrandIdCompetitorDiscoveryRouteImport
+      parentRoute: typeof ApiV1BrandsBrandIdRoute
+    }
     '/api/v1/brands/$brandId/opportunities': {
       id: '/api/v1/brands/$brandId/opportunities'
       path: '/opportunities'
@@ -1607,6 +1673,13 @@ declare module '@tanstack/react-router' {
       path: '/prompt-performance'
       fullPath: '/api/v1/brands/$brandId/prompt-performance'
       preLoaderRoute: typeof ApiV1BrandsBrandIdPromptPerformanceRouteImport
+      parentRoute: typeof ApiV1BrandsBrandIdRoute
+    }
+    '/api/v1/brands/$brandId/prompt-suggestions': {
+      id: '/api/v1/brands/$brandId/prompt-suggestions'
+      path: '/prompt-suggestions'
+      fullPath: '/api/v1/brands/$brandId/prompt-suggestions'
+      preLoaderRoute: typeof ApiV1BrandsBrandIdPromptSuggestionsRouteImport
       parentRoute: typeof ApiV1BrandsBrandIdRoute
     }
     '/api/v1/brands/$brandId/query-fanout': {
@@ -1692,6 +1765,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/org/$org/settings/skill'
       preLoaderRoute: typeof AuthedAppOrgOrgSettingsSkillRouteImport
       parentRoute: typeof AuthedAppOrgOrgSettingsRoute
+    }
+    '/api/v1/brands/$brandId/citations/analysis': {
+      id: '/api/v1/brands/$brandId/citations/analysis'
+      path: '/citations/analysis'
+      fullPath: '/api/v1/brands/$brandId/citations/analysis'
+      preLoaderRoute: typeof ApiV1BrandsBrandIdCitationsAnalysisRouteImport
+      parentRoute: typeof ApiV1BrandsBrandIdRoute
     }
     '/api/v1/brands/$brandId/citations/domains': {
       id: '/api/v1/brands/$brandId/citations/domains'
@@ -2029,9 +2109,12 @@ const AuthedRouteWithChildren =
 
 interface ApiV1BrandsBrandIdRouteChildren {
   ApiV1BrandsBrandIdAnalyticsRoute: typeof ApiV1BrandsBrandIdAnalyticsRoute
+  ApiV1BrandsBrandIdCompetitorDiscoveryRoute: typeof ApiV1BrandsBrandIdCompetitorDiscoveryRoute
   ApiV1BrandsBrandIdOpportunitiesRoute: typeof ApiV1BrandsBrandIdOpportunitiesRoute
   ApiV1BrandsBrandIdPromptPerformanceRoute: typeof ApiV1BrandsBrandIdPromptPerformanceRoute
+  ApiV1BrandsBrandIdPromptSuggestionsRoute: typeof ApiV1BrandsBrandIdPromptSuggestionsRoute
   ApiV1BrandsBrandIdQueryFanoutRoute: typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  ApiV1BrandsBrandIdCitationsAnalysisRoute: typeof ApiV1BrandsBrandIdCitationsAnalysisRoute
   ApiV1BrandsBrandIdCitationsDomainsRoute: typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   ApiV1BrandsBrandIdCitationsUrlsRoute: typeof ApiV1BrandsBrandIdCitationsUrlsRoute
   ApiV1BrandsBrandIdTagsIndexRoute: typeof ApiV1BrandsBrandIdTagsIndexRoute
@@ -2039,10 +2122,16 @@ interface ApiV1BrandsBrandIdRouteChildren {
 
 const ApiV1BrandsBrandIdRouteChildren: ApiV1BrandsBrandIdRouteChildren = {
   ApiV1BrandsBrandIdAnalyticsRoute: ApiV1BrandsBrandIdAnalyticsRoute,
+  ApiV1BrandsBrandIdCompetitorDiscoveryRoute:
+    ApiV1BrandsBrandIdCompetitorDiscoveryRoute,
   ApiV1BrandsBrandIdOpportunitiesRoute: ApiV1BrandsBrandIdOpportunitiesRoute,
   ApiV1BrandsBrandIdPromptPerformanceRoute:
     ApiV1BrandsBrandIdPromptPerformanceRoute,
+  ApiV1BrandsBrandIdPromptSuggestionsRoute:
+    ApiV1BrandsBrandIdPromptSuggestionsRoute,
   ApiV1BrandsBrandIdQueryFanoutRoute: ApiV1BrandsBrandIdQueryFanoutRoute,
+  ApiV1BrandsBrandIdCitationsAnalysisRoute:
+    ApiV1BrandsBrandIdCitationsAnalysisRoute,
   ApiV1BrandsBrandIdCitationsDomainsRoute:
     ApiV1BrandsBrandIdCitationsDomainsRoute,
   ApiV1BrandsBrandIdCitationsUrlsRoute: ApiV1BrandsBrandIdCitationsUrlsRoute,
@@ -2097,6 +2186,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownOauthProtectedResourceSplatRoute:
     DotwellKnownOauthProtectedResourceSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiInternalGatewayGeoRoute: ApiInternalGatewayGeoRoute,
   ApiMcpSplatRoute: ApiMcpSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiV1MeRoute: ApiV1MeRoute,

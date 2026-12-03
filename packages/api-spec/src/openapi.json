@@ -116,6 +116,11 @@
 							"type": "string"
 						},
 						"description": "User-defined tags for categorizing this prompt"
+					},
+					"rejectDuplicate": {
+						"type": "boolean",
+						"default": false,
+						"description": "Return 409 with duplicate_prompt if an equivalent prompt already exists for the brand, including paused prompts."
 					}
 				},
 				"required": ["brandId", "value"]
@@ -2712,6 +2717,662 @@
 				}
 			}
 		},
+		"/brands/{brandId}/citations/analysis": {
+			"get": {
+				"summary": "Get citation analysis",
+				"description": "Returns citation category and page-type trends, source changes, content gaps, channels, Reddit, and Google AI Mode. Pass a domain to get its citation flow by engine. The date window may span up to 90 days.",
+				"operationId": "getCitationAnalysis",
+				"tags": ["Analytics"],
+				"security": [
+					{
+						"BearerAuth": ["read"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					},
+					{
+						"$ref": "#/components/parameters/WindowStart"
+					},
+					{
+						"$ref": "#/components/parameters/WindowEnd"
+					},
+					{
+						"$ref": "#/components/parameters/ModelFilter"
+					},
+					{
+						"$ref": "#/components/parameters/TagsFilter"
+					},
+					{
+						"name": "domain",
+						"in": "query",
+						"description": "Domain to inspect for citation flow.",
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 253
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Citation analysis or citation flow",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"type": "object",
+											"properties": {
+												"brandId": {
+													"type": "string"
+												},
+												"analysis": {
+													"type": "object",
+													"properties": {
+														"totals": {
+															"type": "object",
+															"properties": {
+																"citations": {
+																	"type": "integer",
+																	"minimum": 0
+																},
+																"uniqueDomains": {
+																	"type": "integer",
+																	"minimum": 0
+																},
+																"uniqueUrls": {
+																	"type": "integer",
+																	"minimum": 0
+																}
+															},
+															"required": ["citations", "uniqueDomains", "uniqueUrls"]
+														},
+														"tags": {
+															"type": "array",
+															"items": {
+																"type": "string"
+															}
+														},
+														"categoryCounts": {
+															"type": "object",
+															"additionalProperties": {
+																"type": "integer",
+																"minimum": 0
+															}
+														},
+														"pageTypeDistribution": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"properties": {
+																	"pageType": {
+																		"type": "string"
+																	},
+																	"count": {
+																		"type": "integer",
+																		"minimum": 0
+																	}
+																},
+																"required": ["pageType", "count"]
+															}
+														},
+														"citationTimeSeries": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"properties": {
+																	"date": {
+																		"type": "string",
+																		"format": "date"
+																	},
+																	"shares": {
+																		"type": "object",
+																		"additionalProperties": {
+																			"type": "integer",
+																			"minimum": 0
+																		}
+																	}
+																},
+																"required": ["date", "shares"]
+															}
+														},
+														"pageTypeTimeSeries": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"properties": {
+																	"date": {
+																		"type": "string",
+																		"format": "date"
+																	},
+																	"shares": {
+																		"type": "object",
+																		"additionalProperties": {
+																			"type": "integer",
+																			"minimum": 0
+																		}
+																	}
+																},
+																"required": ["date", "shares"]
+															}
+														},
+														"whatsChanged": {
+															"type": "object",
+															"properties": {
+																"newDomains": {
+																	"type": "array",
+																	"items": {
+																		"type": "object",
+																		"properties": {
+																			"domain": {
+																				"type": "string"
+																			},
+																			"category": {
+																				"type": "string"
+																			},
+																			"count": {
+																				"type": "integer",
+																				"minimum": 0
+																			}
+																		},
+																		"required": ["domain", "category", "count"]
+																	}
+																},
+																"droppedDomains": {
+																	"type": "array",
+																	"items": {
+																		"type": "object",
+																		"properties": {
+																			"domain": {
+																				"type": "string"
+																			},
+																			"category": {
+																				"type": "string"
+																			},
+																			"previousCount": {
+																				"type": "integer",
+																				"minimum": 0
+																			}
+																		},
+																		"required": ["domain", "category", "previousCount"]
+																	}
+																},
+																"newUrls": {
+																	"type": "array",
+																	"items": {
+																		"type": "object",
+																		"properties": {
+																			"domain": {
+																				"type": "string"
+																			},
+																			"category": {
+																				"type": "string"
+																			},
+																			"url": {
+																				"type": "string"
+																			},
+																			"count": {
+																				"type": "integer",
+																				"minimum": 0
+																			},
+																			"promptCount": {
+																				"type": "integer",
+																				"minimum": 0
+																			}
+																		},
+																		"required": ["domain", "category", "url", "count", "promptCount"]
+																	}
+																},
+																"droppedUrls": {
+																	"type": "array",
+																	"items": {
+																		"type": "object",
+																		"properties": {
+																			"domain": {
+																				"type": "string"
+																			},
+																			"category": {
+																				"type": "string"
+																			},
+																			"url": {
+																				"type": "string"
+																			},
+																			"currentCount": {
+																				"type": "integer",
+																				"minimum": 0
+																			},
+																			"previousCount": {
+																				"type": "integer",
+																				"minimum": 0
+																			}
+																		},
+																		"required": ["domain", "category", "url", "currentCount", "previousCount"]
+																	}
+																}
+															},
+															"required": ["newDomains", "droppedDomains", "newUrls", "droppedUrls"]
+														},
+														"competitorOnlyPrompts": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string",
+																		"format": "uuid"
+																	},
+																	"value": {
+																		"type": "string"
+																	},
+																	"competitorCitationCount": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"uniqueCompetitors": {
+																		"type": "integer",
+																		"minimum": 0
+																	}
+																},
+																"required": ["id", "value", "competitorCitationCount", "uniqueCompetitors"]
+															}
+														},
+														"channels": {
+															"type": "object",
+															"properties": {
+																"totalCitations": {
+																	"type": "integer",
+																	"minimum": 0
+																},
+																"subjects": {
+																	"type": "array",
+																	"items": {
+																		"type": "object",
+																		"properties": {
+																			"id": {
+																				"type": "string"
+																			},
+																			"name": {
+																				"type": "string"
+																			},
+																			"kind": {
+																				"type": "string",
+																				"enum": ["brand", "competitor"]
+																			},
+																			"domain": {
+																				"type": "string"
+																			}
+																		},
+																		"required": ["id", "name", "kind"]
+																	}
+																},
+																"overall": {
+																	"type": "object",
+																	"additionalProperties": {
+																		"type": "integer",
+																		"minimum": 0
+																	}
+																},
+																"channels": {
+																	"type": "array",
+																	"items": {
+																		"type": "object",
+																		"properties": {
+																			"key": {
+																				"type": "string"
+																			},
+																			"label": {
+																				"type": "string"
+																			},
+																			"citations": {
+																				"type": "integer",
+																				"minimum": 0
+																			},
+																			"bySubject": {
+																				"type": "object",
+																				"additionalProperties": {
+																					"type": "integer",
+																					"minimum": 0
+																				}
+																			}
+																		},
+																		"required": ["key", "label", "citations", "bySubject"]
+																	}
+																}
+															},
+															"required": ["totalCitations", "subjects", "overall", "channels"]
+														},
+														"google": {
+															"type": "object",
+															"properties": {
+																"shopping": {
+																	"type": "object",
+																	"properties": {
+																		"totalCitations": {
+																			"type": "integer",
+																			"minimum": 0
+																		},
+																		"brandCount": {
+																			"type": "integer",
+																			"minimum": 0
+																		},
+																		"competitorCount": {
+																			"type": "integer",
+																			"minimum": 0
+																		},
+																		"productCounts": {
+																			"type": "object",
+																			"properties": {
+																				"all": {
+																					"type": "integer",
+																					"minimum": 0
+																				},
+																				"brand": {
+																					"type": "integer",
+																					"minimum": 0
+																				},
+																				"competitor": {
+																					"type": "integer",
+																					"minimum": 0
+																				}
+																			},
+																			"required": ["all", "brand", "competitor"]
+																		},
+																		"products": {
+																			"type": "array",
+																			"items": {
+																				"type": "object",
+																				"properties": {
+																					"name": {
+																						"type": "string"
+																					},
+																					"count": {
+																						"type": "integer",
+																						"minimum": 0
+																					},
+																					"attribution": {
+																						"type": "string",
+																						"enum": ["brand", "competitor", "other"]
+																					},
+																					"competitorName": {
+																						"type": "string"
+																					},
+																					"promptCount": {
+																						"type": "integer",
+																						"minimum": 0
+																					}
+																				},
+																				"required": ["name", "count", "attribution", "promptCount"]
+																			}
+																		}
+																	},
+																	"required": [
+																		"totalCitations",
+																		"brandCount",
+																		"competitorCount",
+																		"productCounts",
+																		"products"
+																	]
+																},
+																"search": {
+																	"type": "object",
+																	"properties": {
+																		"totalCitations": {
+																			"type": "integer",
+																			"minimum": 0
+																		},
+																		"queryCount": {
+																			"type": "integer",
+																			"minimum": 0
+																		},
+																		"queries": {
+																			"type": "array",
+																			"items": {
+																				"type": "object",
+																				"properties": {
+																					"query": {
+																						"type": "string"
+																					},
+																					"count": {
+																						"type": "integer",
+																						"minimum": 0
+																					},
+																					"promptCount": {
+																						"type": "integer",
+																						"minimum": 0
+																					}
+																				},
+																				"required": ["query", "count", "promptCount"]
+																			}
+																		}
+																	},
+																	"required": ["totalCitations", "queryCount", "queries"]
+																}
+															},
+															"required": ["shopping", "search"]
+														},
+														"subreddits": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"properties": {
+																	"name": {
+																		"type": "string"
+																	},
+																	"count": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"newPages": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"totalPages": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"allNew": {
+																		"type": "boolean"
+																	},
+																	"hasDropped": {
+																		"type": "boolean"
+																	},
+																	"urls": {
+																		"type": "array",
+																		"items": {
+																			"type": "object",
+																			"properties": {
+																				"url": {
+																					"type": "string"
+																				},
+																				"title": {
+																					"type": "string"
+																				},
+																				"count": {
+																					"type": "integer",
+																					"minimum": 0
+																				},
+																				"isNew": {
+																					"type": "boolean"
+																				}
+																			},
+																			"required": ["url", "count"]
+																		}
+																	}
+																},
+																"required": ["name", "count", "newPages", "totalPages", "allNew", "hasDropped", "urls"]
+															}
+														}
+													},
+													"required": [
+														"totals",
+														"tags",
+														"categoryCounts",
+														"pageTypeDistribution",
+														"citationTimeSeries",
+														"pageTypeTimeSeries",
+														"whatsChanged",
+														"competitorOnlyPrompts",
+														"channels",
+														"google",
+														"subreddits"
+													]
+												}
+											},
+											"required": ["brandId", "analysis"]
+										},
+										{
+											"type": "object",
+											"properties": {
+												"brandId": {
+													"type": "string"
+												},
+												"flow": {
+													"type": "object",
+													"properties": {
+														"domain": {
+															"type": "string"
+														},
+														"totalCitations": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"pageCount": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"sectionCount": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"showSections": {
+															"type": "boolean"
+														},
+														"engines": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"properties": {
+																	"model": {
+																		"type": "string"
+																	},
+																	"count": {
+																		"type": "integer",
+																		"minimum": 0
+																	}
+																},
+																"required": ["model", "count"]
+															}
+														},
+														"nodes": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"kind": {
+																		"type": "string",
+																		"enum": ["engine", "section", "page", "more"]
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"value": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"model": {
+																		"type": "string"
+																	},
+																	"url": {
+																		"type": "string"
+																	},
+																	"title": {
+																		"type": "string"
+																	},
+																	"hiddenCount": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"byModel": {
+																		"type": "object",
+																		"additionalProperties": {
+																			"type": "integer",
+																			"minimum": 0
+																		}
+																	}
+																},
+																"required": ["id", "kind", "name", "value", "byModel"]
+															}
+														},
+														"links": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"properties": {
+																	"source": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"target": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"value": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"model": {
+																		"type": "string"
+																	}
+																},
+																"required": ["source", "target", "value", "model"]
+															}
+														}
+													},
+													"required": [
+														"domain",
+														"totalCitations",
+														"pageCount",
+														"sectionCount",
+														"showSections",
+														"engines",
+														"nodes",
+														"links"
+													]
+												}
+											},
+											"required": ["brandId", "flow"]
+										}
+									]
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				}
+			}
+		},
 		"/brands/{brandId}/citations/domains": {
 			"get": {
 				"summary": "List cited domains",
@@ -2874,6 +3535,180 @@
 				}
 			}
 		},
+		"/brands/{brandId}/competitor-discovery": {
+			"get": {
+				"summary": "List discovered competitors",
+				"description": "Ranks businesses detected in recorded answers by total mentions and average first position. Includes the analyzed and total answer counts for each prompt.",
+				"operationId": "listDiscoveredCompetitors",
+				"tags": ["Competitors"],
+				"security": [
+					{
+						"BearerAuth": ["read"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					},
+					{
+						"name": "promptId",
+						"in": "query",
+						"description": "Limit the rankings to answers to this prompt.",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "List discovered competitors",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"brandId": {
+											"type": "string"
+										},
+										"prompts": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string",
+														"format": "uuid"
+													},
+													"value": {
+														"type": "string"
+													},
+													"processed": {
+														"type": "integer"
+													},
+													"total": {
+														"type": "integer"
+													}
+												},
+												"required": ["id", "value", "processed", "total"]
+											}
+										},
+										"businesses": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"name": {
+														"type": "string"
+													},
+													"mentions": {
+														"type": "integer"
+													},
+													"position": {
+														"type": "number"
+													},
+													"tracked": {
+														"type": "boolean"
+													}
+												},
+												"required": ["name", "mentions", "position", "tracked"]
+											}
+										}
+									},
+									"required": ["brandId", "prompts", "businesses"]
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				}
+			},
+			"post": {
+				"summary": "Track a discovered competitor",
+				"description": "Adds the named discovery result to the tracked competitors using its detected aliases. Returns the existing competitor if already tracked.",
+				"operationId": "trackDiscoveredCompetitor",
+				"tags": ["Competitors"],
+				"security": [
+					{
+						"BearerAuth": ["write"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"name": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 500
+									}
+								},
+								"required": ["name"]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Track a discovered competitor",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Competitor"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"409": {
+						"$ref": "#/components/responses/ConflictError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				}
+			}
+		},
 		"/brands/{brandId}/opportunities": {
 			"get": {
 				"summary": "Get the latest opportunities report",
@@ -2961,6 +3796,170 @@
 					},
 					"400": {
 						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				}
+			}
+		},
+		"/brands/{brandId}/prompt-suggestions": {
+			"get": {
+				"summary": "Read a prompt suggestion job",
+				"description": "Returns the status or generated prompts for a job belonging to the brand.",
+				"operationId": "readPromptSuggestionJob",
+				"tags": ["Prompts"],
+				"security": [
+					{
+						"BearerAuth": ["write"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					},
+					{
+						"name": "jobId",
+						"in": "query",
+						"description": "The identifier returned when the request was queued.",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Read a prompt suggestion job",
+						"content": {
+							"application/json": {
+								"schema": {
+									"oneOf": [
+										{
+											"type": "object",
+											"properties": {
+												"status": {
+													"type": "string",
+													"const": "pending"
+												}
+											},
+											"required": ["status"]
+										},
+										{
+											"type": "object",
+											"properties": {
+												"status": {
+													"type": "string",
+													"const": "done"
+												},
+												"prompts": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"prompt": {
+																"type": "string"
+															},
+															"tags": {
+																"type": "array",
+																"items": {
+																	"type": "string"
+																}
+															}
+														},
+														"required": ["prompt", "tags"]
+													}
+												}
+											},
+											"required": ["status", "prompts"]
+										},
+										{
+											"type": "object",
+											"properties": {
+												"status": {
+													"type": "string",
+													"const": "failed"
+												},
+												"error": {
+													"type": "string"
+												}
+											},
+											"required": ["status", "error"]
+										}
+									]
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				}
+			},
+			"post": {
+				"summary": "Queue AI prompt suggestions",
+				"description": "Queues generation using the brand profile, prompts, and competitors. An in-progress job is reused. The brand’s daily generation limit applies.",
+				"operationId": "queuePromptSuggestionJob",
+				"tags": ["Prompts"],
+				"security": [
+					{
+						"BearerAuth": ["write"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					}
+				],
+				"responses": {
+					"202": {
+						"description": "Queue AI prompt suggestions",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"jobId": {
+											"type": "string",
+											"format": "uuid"
+										},
+										"remaining": {
+											"type": "integer",
+											"minimum": 0
+										}
+									},
+									"required": ["jobId", "remaining"]
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/UnauthorizedError"

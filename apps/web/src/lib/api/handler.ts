@@ -22,6 +22,7 @@ export type ApiErrorCode =
 	| "not_found"
 	| "validation_error"
 	| "conflict"
+	| "duplicate_prompt"
 	| "rate_limited"
 	| "method_not_allowed"
 	| "read_only"

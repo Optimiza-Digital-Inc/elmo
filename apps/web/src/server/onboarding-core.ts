@@ -84,6 +84,7 @@ export const wizardOnboardingInputSchema = z.object({
 });
 
 export interface CreateBrandInput {
+	draft?: boolean;
 	id: string;
 	name: string;
 	website: string | null;
@@ -309,8 +310,8 @@ export async function createBrand(input: CreateBrandInput): Promise<BrandResult>
 				additionalDomains,
 				profileLinks: normalizeProfileLinks(input.profileLinks ?? []),
 				aliases,
-				enabled: true,
-				onboarded: true,
+				enabled: !input.draft,
+				onboarded: !input.draft,
 			})
 			.onConflictDoNothing({ target: brands.id })
 			.returning({ id: brands.id });
@@ -346,7 +347,8 @@ export async function createBrand(input: CreateBrandInput): Promise<BrandResult>
 	else await schedule();
 
 	const refreshed = await (input.conn ?? db).query.brands.findFirst({ where: eq(brands.id, input.id) });
-	return buildBrandResult(refreshed!);
+	if (!refreshed) throw new BrandNotFoundError(input.id);
+	return buildBrandResult(refreshed);
 }
 
 async function updateBrandRow(input: UpdateBrandInput, tx: DbConnection) {
@@ -382,10 +384,15 @@ export async function updateBrand(input: UpdateBrandInput): Promise<BrandResult>
 	return buildBrandResult(updated);
 }
 
-export async function saveWizardOnboarding(input: WizardOnboardingInput): Promise<BrandResult> {
+export async function saveWizardOnboarding(input: WizardOnboardingInput, draftOnly = false): Promise<BrandResult> {
 	const organizationId = await getBrandOrganizationId(input.brandId);
 	return withQuotaLock(organizationId, async (tx, afterCommit) => {
-		const brand = await updateBrandRow(input, tx);
+		if (draftOnly) {
+			const existing = await tx.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
+			if (!existing) throw new BrandNotFoundError(input.brandId);
+			if (existing.onboarded) return buildBrandResult(existing);
+		}
+		const brand = await updateBrandRow(draftOnly ? { ...input, enabled: true } : input, tx);
 		const websiteHost = brand.website ? new URL(brand.website).hostname.replace(/^www\./, "") : null;
 		await insertCompetitors({
 			brandId: input.brandId,

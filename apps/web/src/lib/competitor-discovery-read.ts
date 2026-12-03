@@ -52,6 +52,7 @@ export async function readCompetitorDiscovery(brandId: string, promptId?: string
 		SELECT min(name) AS name, sum(mentions)::float8 AS mentions, avg(position)::float8 AS position
 		FROM per_answer GROUP BY key ORDER BY mentions DESC, position ASC, name
 	`);
+	const trackedNames = new Set(subjects.rows.filter(({ own }) => !own).map(({ name }) => name));
 	const aliases = new Map<string, Map<string, string>>();
 	for (const { surface, name, own } of names) {
 		const key = surface.toLowerCase();
@@ -64,6 +65,7 @@ export async function readCompetitorDiscovery(brandId: string, promptId?: string
 		prompts: coverage,
 		businesses: result.rows.map((row) => ({
 			...row,
+			tracked: trackedNames.has(row.name),
 			aliases: [...(aliases.get(row.name)?.values() ?? [])]
 				.sort((a, b) => a.length - b.length || a.localeCompare(b))
 				.slice(0, 10),

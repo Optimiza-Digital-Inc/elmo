@@ -365,3 +365,11 @@ describe("analyzeBrand", () => {
 		expect(result.suggestedPrompts).toHaveLength(5);
 	});
 });
+
+it("can use a website as research context without fetching it in the worker", async () => {
+	const website = "https://example.com/erbil";
+	const result = await buildAnalysisContext({ website, fetchWebsiteExcerpt: false });
+	expect(result.prompt).toContain(website);
+	expect(result.website).toBe("example.com");
+	expect(getWebsiteExcerpt).not.toHaveBeenCalled();
+});

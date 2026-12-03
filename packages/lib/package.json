@@ -23,6 +23,7 @@
 		"./db/provisioning": "./src/db/provisioning.ts",
 		"./db/unique-names": "./src/db/unique-names.ts",
 		"./auth/server": "./src/auth/server.ts",
+		"./auth/gateway-key": "./src/auth/gateway-key.ts",
 		"./auth/client": "./src/auth/client.ts",
 		"./auth/permissions": "./src/auth/permissions.ts",
 		"./auth/redirect-uri": "./src/auth/redirect-uri.ts",

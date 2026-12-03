@@ -15,5 +15,7 @@ export async function suggestPromptsJob(jobs: Job<SuggestPromptsData>[]): Promis
 		throw new Error("suggest-prompts handler received an empty batch");
 	}
 
-	return { prompts: await suggestPrompts(job.data) };
+	// Gateway websites use provider web research so the worker never fetches a tenant-supplied URL.
+	const options = job.data.brandId.startsWith("gateway-") ? { ...job.data, fetchWebsiteExcerpt: false } : job.data;
+	return { prompts: await suggestPrompts(options) };
 }

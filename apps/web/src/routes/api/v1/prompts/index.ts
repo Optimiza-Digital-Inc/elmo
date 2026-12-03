@@ -5,11 +5,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { prompts } from "@workspace/lib/db/schema";
 import { z } from "zod";
-import { createApiHandler, withMethodGuard } from "@/lib/api/handler";
+import { ApiError, createApiHandler, withMethodGuard } from "@/lib/api/handler";
 import { clampedCount, DEFAULT_LIMIT, offsetOf, page, paginationOf } from "@/lib/api/query";
 import { promptListSchema, promptSchema } from "@/lib/api/schemas/prompts";
 import { brandScopeCondition, requireBrandInScope } from "@/lib/api/scope";
-import { createPrompts, listPrompts, toPromptSummary } from "@/server/prompts-core";
+import { createPrompts, DuplicatePromptError, listPrompts, toPromptSummary } from "@/server/prompts-core";
 
 const listPromptsQuery = z.object({
 	brandId: z.string().optional(),
@@ -25,6 +25,7 @@ const createPromptBody = z.object({
 	brandId: z.string().trim().min(1, "brandId is required"),
 	value: z.string().trim().min(1, "value must be a non-empty string"),
 	tags: z.array(z.string()).optional(),
+	rejectDuplicate: z.boolean().default(false),
 });
 
 export const Route = createFileRoute("/api/v1/prompts/")({
@@ -59,12 +60,20 @@ export const Route = createFileRoute("/api/v1/prompts/")({
 				response: promptSchema,
 				body: createPromptBody,
 				status: 201,
+				mapError: (error) =>
+					error instanceof DuplicatePromptError
+						? new ApiError(409, "Conflict", error.message, "duplicate_prompt")
+						: undefined,
 				scopes: ["write"],
 				handle: async ({ body, auth }) => {
 					const brand = await requireBrandInScope(auth, body.brandId, "body");
-					const [created] = await createPrompts(brand, {
-						prompts: [{ value: body.value, tags: body.tags, enabled: true }],
-					});
+					const [created] = await createPrompts(
+						brand,
+						{
+							prompts: [{ value: body.value, tags: body.tags, enabled: true }],
+						},
+						body.rejectDuplicate,
+					);
 					return toPromptSummary(created);
 				},
 			}),

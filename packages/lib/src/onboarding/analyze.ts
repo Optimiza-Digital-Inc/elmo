@@ -117,6 +117,7 @@ export interface AnalyzeBrandOptions {
 	/** A URL with a path is researched as given, for sub-brands; mentions always match the hostname. */
 	website: string;
 	source?: "website" | "profile";
+	fetchWebsiteExcerpt?: boolean;
 	brandName?: string;
 	location?: BrandLocation;
 	/** 0 disables competitor generation entirely. */
@@ -147,6 +148,7 @@ export async function buildAnalysisContext(options: AnalyzeBrandOptions): Promis
 	const {
 		website,
 		source = "website",
+		fetchWebsiteExcerpt = true,
 		brandName,
 		location,
 		maxCompetitors = DEFAULT_MAX_COMPETITORS,
@@ -161,7 +163,7 @@ export async function buildAnalysisContext(options: AnalyzeBrandOptions): Promis
 
 	const providedBrandName = brandName?.trim() || undefined;
 	const brandNameHint = providedBrandName ?? inferBrandNameFromDomain(normalizedWebsite);
-	const websiteExcerpt = source === "website" ? await safeGetExcerpt(analysisUrl) : "";
+	const websiteExcerpt = source === "website" && fetchWebsiteExcerpt ? await safeGetExcerpt(analysisUrl) : "";
 	const targetMarket = location
 		? uniqueTrim([location.serviceArea.trim() || location.city, location.country]).join(", ")
 		: "";

@@ -21,10 +21,11 @@ export interface BrandResearchJobRef {
 interface BrandResearchInput extends AnalyzeBrandOptions {
 	brandId: string;
 	stage: BrandResearchStage;
+	requestId?: string;
 }
 
 export async function enqueueBrandResearch(input: BrandResearchInput): Promise<string> {
-	const { brandId, stage, website, brandName, location, source } = input;
+	const { brandId, stage, website, brandName, location, source, requestId } = input;
 	const queue = queues[stage];
 	const boss = await getBoss();
 	const researchKey = JSON.stringify([
@@ -33,6 +34,13 @@ export async function enqueueBrandResearch(input: BrandResearchInput): Promise<s
 		location ?? null,
 		source ?? "website",
 	]);
+	if (requestId) {
+		const find = () => boss.findJobs(queue, { id: requestId, data: { brandId } });
+		if ((await find()).length) return requestId;
+		const jobId = await boss.send(queue, { ...input, researchKey }, { id: requestId });
+		if (jobId || (await find()).length) return requestId;
+		throw new Error("Could not enqueue brand research.");
+	}
 	const jobs = await boss.findJobs(queue, { data: { brandId, researchKey } });
 	const inFlight = jobs.find((job) => IN_FLIGHT_STATES.has(job.state));
 	if (inFlight) return inFlight.id;

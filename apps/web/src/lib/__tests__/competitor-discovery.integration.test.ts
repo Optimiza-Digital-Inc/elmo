@@ -78,8 +78,8 @@ it("ranks total occurrences across all prompts and averages one position per ans
 
 it("filters mentions to the selected prompt within the brand", async () => {
 	expect((await readCompetitorDiscovery(brand, localPrompt)).businesses).toEqual([
-		{ name: "Oak Bakery", mentions: 4, position: 2, aliases: ["Oak"] },
-		{ name: "Elm", mentions: 3, position: 2.5, aliases: [] },
+		{ name: "Oak Bakery", mentions: 4, position: 2, tracked: true, aliases: ["Oak"] },
+		{ name: "Elm", mentions: 3, position: 2.5, tracked: false, aliases: [] },
 	]);
 	expect((await readCompetitorDiscovery(brand, otherPrompt)).businesses).toEqual([]);
 });

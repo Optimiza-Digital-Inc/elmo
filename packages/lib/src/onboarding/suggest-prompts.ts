@@ -15,6 +15,7 @@ import { cleanUrl } from "./utils";
 export interface SuggestPromptsOptions {
 	website: string | null;
 	profileUrl?: string;
+	fetchWebsiteExcerpt?: boolean;
 	brandName: string;
 	existingPrompts: string[];
 	existingTags?: string[];
@@ -68,7 +69,7 @@ export async function suggestPrompts(options: SuggestPromptsOptions): Promise<On
 	const prompt = buildPrompt({
 		analysisUrl,
 		brandName: options.brandName,
-		websiteExcerpt: options.website ? await safeGetExcerpt(analysisUrl) : "",
+		websiteExcerpt: options.website && options.fetchWebsiteExcerpt !== false ? await safeGetExcerpt(analysisUrl) : "",
 		existingPrompts: options.existingPrompts,
 		existingTags: options.existingTags ?? [],
 		competitors: options.competitors ?? [],
