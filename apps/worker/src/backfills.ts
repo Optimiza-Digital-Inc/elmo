@@ -7,7 +7,9 @@ import {
 } from "@workspace/lib/db/background-migrations";
 import { db } from "@workspace/lib/db/db";
 import type { HeapWalkOptions, HeapWalkPosition } from "@workspace/lib/db/heap-walk";
+import type { BackgroundMigration } from "@workspace/lib/db/schema";
 import { resolveUnpagedCitations } from "@workspace/lib/rollups";
+import { backfillFollowUpTopics } from "./jobs/backfill-follow-up-topics";
 import { fillLegacyText } from "./jobs/fill-legacy-text";
 
 const FIRST_RETRY_MS = 60_000;
@@ -21,14 +23,23 @@ function briefly(error: unknown): string {
 
 interface Backfill {
 	name: string;
-	run: (walk: HeapWalkOptions) => Promise<number>;
+	run: (row: BackgroundMigration, onStep: (position: unknown, changed: number) => Promise<void>) => Promise<number>;
+}
+
+function heapBackfill(name: string, run: (walk: HeapWalkOptions) => Promise<number>): Backfill {
+	return { name, run: (row, onStep) => run({ from: row.progress as HeapWalkPosition | null, onStep }) };
 }
 
 /** Data migrations that need application code; see `background_migrations`. */
 const BACKFILLS: Backfill[] = [
 	// Renamed when runs recorded as `direct` became readable, so databases that finished it run it again.
-	{ name: "legacy-run-text-by-engine", run: (walk) => fillLegacyText(db, walk) },
-	{ name: "legacy-citation-pages", run: (walk) => resolveUnpagedCitations(db, walk) },
+	heapBackfill("legacy-run-text-by-engine", (walk) => fillLegacyText(db, walk)),
+	heapBackfill("legacy-citation-pages", (walk) => resolveUnpagedCitations(db, walk)),
+	{
+		name: "recent-follow-up-topics",
+		run: (row, onStep) =>
+			backfillFollowUpTopics(db, row.startedAt, row.progress as Parameters<typeof backfillFollowUpTopics>[2], onStep),
+	},
 ];
 
 /**
@@ -41,10 +52,9 @@ async function runUntilDone(backfill: Backfill): Promise<void> {
 	for (let retryMs = FIRST_RETRY_MS; ; retryMs = Math.min(retryMs * 2, MAX_RETRY_MS)) {
 		try {
 			const row = await beginBackgroundMigration(db, backfill.name);
-			const total = await backfill.run({
-				from: row.progress as HeapWalkPosition | null,
-				onStep: (position, changed) => recordBackgroundProgress(db, backfill.name, position, changed),
-			});
+			const total = await backfill.run(row, (position, changed) =>
+				recordBackgroundProgress(db, backfill.name, position, changed),
+			);
 			await finishBackgroundMigration(db, backfill.name);
 			console.log(`[background-migration] ${backfill.name} finished (${total} rows this run)`);
 			return;

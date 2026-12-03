@@ -33,6 +33,7 @@
 		"./expedite": "./src/expedite.ts",
 		"./run-backoff": "./src/run-backoff.ts",
 		"./text-extraction": "./src/text-extraction.ts",
+		"./follow-up-topics": "./src/follow-up-topics.ts",
 		"./onboarding": "./src/onboarding/index.ts",
 		"./business-mentions": "./src/business-mentions.ts",
 		"./mentions": "./src/mentions.ts",
@@ -82,6 +83,7 @@
 		"drizzle-orm": "catalog:",
 		"jose": "6.2.15",
 		"linkedom": "catalog:",
+		"mdast-util-from-markdown": "2.0.3",
 		"olostep": "catalog:",
 		"pg": "catalog:",
 		"zod": "catalog:"

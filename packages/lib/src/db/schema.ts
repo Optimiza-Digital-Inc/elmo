@@ -158,12 +158,15 @@ export const runExtractions = pgTable(
 			.references(() => promptRuns.id, { onDelete: "cascade" }),
 		/** Null when the answer had no text, or the run predates stored text. */
 		textContent: text("text_content"),
+		followUpExcerpt: text("follow_up_excerpt"),
+		followUpKey: text("follow_up_key"),
 		businessMentions: jsonb("business_mentions").$type<BusinessMention[]>(),
 		discoveryAfter: timestamp("discovery_after", { withTimezone: true }),
 		/** The `extraction` stamp it was derived with; null for runs that predate stamping. */
 		stamp: text("stamp"),
 	},
 	(table) => [
+		index("run_extractions_follow_up_idx").on(table.runId).where(sql`${table.followUpKey} IS NOT NULL`),
 		index("run_extractions_pending_discovery_idx")
 			.on(sql`coalesce(${table.discoveryAfter}, '-infinity'::timestamptz)`, table.runId)
 			.where(sql`${table.businessMentions} IS NULL AND ${table.textContent} IS NOT NULL`),

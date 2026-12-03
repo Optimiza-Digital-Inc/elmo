@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MentionAnalyzer } from "../mention-judge";
 import { cuedAnalyzer } from "../mention-judge/__fixtures__/cued-judge";
 import { deriveQueue } from "./__fixtures__/derive-queue";
+import { backfillFollowUpTopics } from "./backfill-follow-up-topics";
 import { DERIVE_PRIORITY, deriveRuns, requestUnjudgedRuns, sendDeriveRuns } from "./derive-runs";
 
 let brandId: string;
@@ -111,6 +112,31 @@ describe("deriving a recorded run", () => {
 		expect(cited.map((citation) => citation.url)).toEqual(["https://example.com/a"]);
 		expect(await mentionsOf(runId)).toMatchObject({ brandMentioned: true, stamp: await currentMentionsStamp() });
 		expect(await db.select().from(rollupDirty).where(eq(rollupDirty.brandId, brandId))).not.toHaveLength(0);
+	});
+
+	it("stores a follow-up when an answer is derived and indexes recent historical answers once", async () => {
+		const question = "Would you prefer on-site workshops or an online training course?";
+		const runId = await recordedRun(`Here are some training options.\n\n**${question}**`);
+		const queue = deriveQueue();
+		await sendDeriveRuns(queue.boss, brandId, [runId], DERIVE_PRIORITY.new);
+		expect(await queue.drain()).toEqual([]);
+
+		const recent = await recordedRun(question, new Date("2020-06-15T12:00:00Z"));
+		const older = await recordedRun(question, new Date("2020-05-01T12:00:00Z"));
+		await db.insert(runExtractions).values([recent, older].map((id) => ({ runId: id, textContent: question })));
+
+		const startedAt = new Date("2020-06-30T12:00:00Z");
+		const onStep = async () => {};
+		await backfillFollowUpTopics(db, startedAt, null, onStep);
+		expect(await backfillFollowUpTopics(db, startedAt, null, onStep)).toBe(0);
+
+		const [fresh] = await db.select().from(runExtractions).where(eq(runExtractions.runId, runId));
+		const [backfilled] = await db.select().from(runExtractions).where(eq(runExtractions.runId, recent));
+		const [outsideWindow] = await db.select().from(runExtractions).where(eq(runExtractions.runId, older));
+		expect(fresh.followUpExcerpt).toBe(question);
+		expect(backfilled.followUpExcerpt).toBe(question);
+		expect(backfilled.followUpKey).toBe(fresh.followUpKey);
+		expect(outsideWindow.followUpExcerpt).toBeNull();
 	});
 
 	it("leaves the run unjudged when the judge fails, for its job to retry; nothing falls back to matching names", async () => {

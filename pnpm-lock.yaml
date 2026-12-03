@@ -1049,6 +1049,9 @@ importers:
       linkedom:
         specifier: 'catalog:'
         version: 0.18.15
+      mdast-util-from-markdown:
+        specifier: 2.0.3
+        version: 2.0.3(supports-color@7.2.0)
       olostep:
         specifier: 'catalog:'
         version: 1.2.2

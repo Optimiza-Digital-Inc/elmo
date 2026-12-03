@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { LEGACY_EXTRACTION_STAMP } from "../analysis-versions";
+import { extractFollowUpTopic } from "../follow-up-topics";
 import type { RunMentionAssessments } from "../mentions";
 import type { DbConnection } from "./db-connection";
 import { type NewPromptRun, promptRuns, runExtractions, runMentions } from "./schema";
@@ -52,11 +53,10 @@ export async function insertRuns(conn: DbConnection, runs: NewRun[]): Promise<{ 
 		.insert(promptRuns)
 		.values(rows.map(({ textContent, mentions, extractionStamp, ...raw }) => raw))
 		.returning({ id: promptRuns.id, createdAt: promptRuns.createdAt });
-	await conn
-		.insert(runExtractions)
-		.values(
-			rows.map((run) => ({ runId: run.id, textContent: run.textContent ?? null, stamp: run.extractionStamp ?? null })),
-		);
+	await updateExtractions(
+		conn,
+		rows.map((run) => ({ runId: run.id, textContent: run.textContent ?? null, stamp: run.extractionStamp ?? null })),
+	);
 	const judged = rows.flatMap((run) => (run.mentions ? [{ runId: run.id, ...run.mentions }] : []));
 	if (judged.length > 0) await conn.insert(runMentions).values(judged);
 	const byId = new Map(saved.map((row) => [row.id, row]));
@@ -95,12 +95,16 @@ export async function updateExtractions(
 	options: { onlyLegacyWithoutText?: boolean } = {},
 ): Promise<void> {
 	if (updates.length === 0) return;
-	const values = updates.map((u) => sql`(${u.runId}::uuid, ${u.textContent}::text, ${u.stamp}::text)`);
+	const values = updates.map((u) => {
+		const topic = extractFollowUpTopic(u.textContent);
+		return sql`(${u.runId}::uuid, ${u.textContent}::text, ${u.stamp}::text, ${topic?.excerpt ?? null}::text, ${topic?.key ?? null}::text)`;
+	});
 	await conn.execute(sql`
-		INSERT INTO ${runExtractions} AS e (run_id, text_content, stamp)
-		SELECT * FROM (VALUES ${sql.join(values, sql`, `)}) AS v(run_id, text_content, stamp)
+		INSERT INTO ${runExtractions} AS e (run_id, text_content, stamp, follow_up_excerpt, follow_up_key)
+		VALUES ${sql.join(values, sql`, `)}
 		ON CONFLICT (run_id) DO UPDATE
 		SET text_content = excluded.text_content, stamp = coalesce(excluded.stamp, e.stamp),
+			follow_up_excerpt = excluded.follow_up_excerpt, follow_up_key = excluded.follow_up_key,
 			business_mentions = CASE WHEN e.text_content IS NOT DISTINCT FROM excluded.text_content THEN e.business_mentions END,
 			discovery_after = CASE WHEN e.text_content IS NOT DISTINCT FROM excluded.text_content THEN e.discovery_after END
 		${options.onlyLegacyWithoutText ? sql`WHERE e.text_content IS NULL AND (e.stamp IS NULL OR e.stamp = ${LEGACY_EXTRACTION_STAMP})` : sql``}
