@@ -89,6 +89,7 @@ export const updatePromptTool = defineTool({
 		promptId: promptIdArg,
 		value: promptUpdateFields.value,
 		enabled: promptUpdateFields.enabled,
+		sentimentOnly: promptUpdateFields.sentimentOnly,
 		tags: promptUpdateFields.tags,
 	},
 	run: async ({ auth }, args) => {

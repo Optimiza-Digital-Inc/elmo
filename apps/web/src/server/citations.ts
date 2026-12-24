@@ -286,7 +286,7 @@ async function resolveCitationScope(data: CitationFilters, instants?: { from: st
 		db
 			.select({ id: prompts.id, value: prompts.value, tags: prompts.tags, systemTags: prompts.systemTags })
 			.from(prompts)
-			.where(and(eq(prompts.brandId, data.brandId), eq(prompts.enabled, true))),
+			.where(and(eq(prompts.brandId, data.brandId), eq(prompts.enabled, true), eq(prompts.sentimentOnly, false))),
 	]);
 	const brand = brandResult[0];
 

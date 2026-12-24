@@ -394,7 +394,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 
 			const promptsPayload = data.prompts
 				.filter((p) => p.value.trim())
-				.map((p) => ({ value: p.value.trim(), tags: p.tags, enabled: p.enabled }))
+				.map((p) => ({ value: p.value.trim(), tags: p.tags, enabled: p.enabled, sentimentOnly: p.sentimentOnly }))
 				.sort((a, b) => Number(b.enabled) - Number(a.enabled));
 
 			await updateOnboardedBrandFn({

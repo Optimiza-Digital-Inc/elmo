@@ -89,6 +89,7 @@ export const getPromptMetadataFn = createServerFn({ method: "GET" })
 			brandId: prompt.brandId,
 			value: prompt.value,
 			enabled: prompt.enabled,
+			sentimentOnly: prompt.sentimentOnly,
 			tags: prompt.tags || [],
 			systemTags: prompt.systemTags || [],
 			brandEnabled,
@@ -101,6 +102,7 @@ function summarizePrompt(
 		id: string;
 		value: string;
 		enabled: boolean;
+		sentimentOnly: boolean;
 		createdAt: Date;
 		tags: string[] | null;
 		systemTags: string[] | null;
@@ -118,6 +120,7 @@ function summarizePrompt(
 		id: prompt.id,
 		value: prompt.value,
 		enabled: prompt.enabled,
+		sentimentOnly: prompt.sentimentOnly,
 		createdAt: prompt.createdAt,
 		totalRuns,
 		brandMentionPct,
@@ -433,6 +436,7 @@ export const updatePromptsFn = createServerFn({ method: "POST" })
 					id: z.string().optional(),
 					value: z.string(),
 					enabled: z.boolean().optional().default(true),
+					sentimentOnly: z.boolean().optional(),
 					tags: z.array(z.string()).optional(),
 					/**
 					 * Premium models to track this prompt on, grounded — one of the org's
@@ -473,6 +477,7 @@ export const updatePromptsFn = createServerFn({ method: "POST" })
 					.set({
 						value: prompt.value,
 						enabled: prompt.enabled,
+						sentimentOnly: prompt.sentimentOnly,
 						tags: prompt.tags || [],
 						systemTags: computeSystemTags(prompt.value, brand.name, brand.website),
 						premiumModels: after.premiumModels,
@@ -492,6 +497,7 @@ export const updatePromptsFn = createServerFn({ method: "POST" })
 						brandId: data.brandId,
 						value: prompt.value,
 						enabled: prompt.enabled,
+						sentimentOnly: prompt.sentimentOnly,
 						tags: prompt.tags || [],
 						systemTags: computeSystemTags(prompt.value, brand.name, brand.website),
 						premiumModels: after.premiumModels,

@@ -1,0 +1,1 @@
+ALTER TABLE "prompts" ADD COLUMN "sentiment_only" boolean DEFAULT false NOT NULL;

@@ -56,7 +56,7 @@ export const getDashboardSummaryFn = createServerFn({ method: "GET" })
 		]);
 		const window = { from: fromDateStr, to: toDateStr, timezone };
 		const filters = { ...modelScope, tags: data.tags };
-		const prompts = resolveFilteredPrompts(data.brandId, { tags: data.tags });
+		const prompts = resolveFilteredPrompts(data.brandId, { tags: data.tags, includeSentimentOnly: true });
 		const [landscape, promptCount, totals] = await Promise.all([
 			getCompetitiveLandscape(data.brandId, window, filters),
 			prompts.then((p) => p.length),

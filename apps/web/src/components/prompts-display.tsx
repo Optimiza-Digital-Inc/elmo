@@ -82,14 +82,13 @@ function PromptsContent({ brandId }: { brandId: string | undefined }) {
 
 	// Only the list uses this; the chart sections resolve the same prompts
 	// server-side from the filters.
+	const allPrompts = useMemo(() => promptsSummary?.prompts.filter((p) => !p.sentimentOnly) ?? [], [promptsSummary]);
 	const sortedPrompts = useMemo(() => {
-		if (!promptsSummary) return [];
-		const allPrompts = promptsSummary.prompts;
 		const filtered = search
 			? allPrompts.filter((p) => p.value.toLowerCase().includes(search.toLowerCase()))
 			: allPrompts;
 		return orderPrompts(filtered, order);
-	}, [promptsSummary, search, order]);
+	}, [allPrompts, search, order]);
 
 	const isInitialLoad = isLoadingSummary && !promptsSummary;
 
@@ -114,7 +113,7 @@ function PromptsContent({ brandId }: { brandId: string | undefined }) {
 					</div>
 				</Card>
 			}
-			totalCount={promptsSummary?.prompts?.length}
+			totalCount={allPrompts.length}
 			filteredCount={sortedPrompts.length}
 			noMatchesTitle="No prompts match your filters."
 			noMatchesDescription="Try adjusting your search or tag filters."
@@ -122,7 +121,9 @@ function PromptsContent({ brandId }: { brandId: string | undefined }) {
 				<div className="border-2 border-dashed border-muted rounded-lg min-h-48 flex items-center justify-center">
 					<div className="text-center py-8 text-muted-foreground">
 						<Inbox className="h-12 w-12 mx-auto mb-4 opacity-50" />
-						<p className="mb-4">No prompts yet.</p>
+						<p className="mb-4">
+							{promptsSummary?.prompts.length ? "All matching prompts track sentiment only." : "No prompts yet."}
+						</p>
 						<Link
 							to="/app/org/$org/brand/$brand/settings/prompts"
 							params={brandParams}

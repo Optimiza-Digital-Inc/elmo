@@ -22,7 +22,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
 import { Inbox, ListPlus, Plus, Sparkles, X } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useOrganizationParams } from "@/hooks/use-route-params";
 
@@ -31,6 +31,7 @@ export interface EditablePrompt {
 	_key: string;
 	value: string;
 	enabled: boolean;
+	sentimentOnly?: boolean;
 	tags: string[];
 	systemTags: string[];
 	premiumModels: string[];
@@ -47,6 +48,7 @@ export function newPromptEntry(partial?: Partial<EditablePrompt>): EditablePromp
 		_key: uuidv4(),
 		value: partial?.value ?? "",
 		enabled: partial?.enabled ?? true,
+		sentimentOnly: partial?.sentimentOnly ?? false,
 		tags: partial?.tags ?? [],
 		systemTags: partial?.systemTags ?? [],
 		premiumModels: partial?.premiumModels ?? [],
@@ -310,45 +312,57 @@ function ColumnHeader({
 function PromptTextField({
 	prompt,
 	onValueChange,
+	onSentimentChange,
 	onRemove,
 	className,
 }: {
 	prompt: EditablePrompt;
 	onValueChange: (value: string) => void;
+	onSentimentChange: (checked: boolean) => void;
 	onRemove: () => void;
 	className?: string;
 }) {
 	const removable = !prompt.id;
+	const sentimentId = useId();
 	return (
-		<div className={cn("relative", className)}>
-			{prompt.suggested && (
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<span className="absolute inset-y-0 left-2.5 flex items-center text-primary">
-								<Sparkles className="size-3.5" aria-label="Suggested" />
-							</span>
-						}
-					/>
-					<TooltipContent>Suggested. Save to start tracking it, or remove it.</TooltipContent>
-				</Tooltip>
-			)}
-			<Input
-				value={prompt.value}
-				onChange={(e) => onValueChange(e.target.value)}
-				placeholder="Enter prompt text..."
-				className={cn("min-w-0", prompt.suggested && "pl-8", removable && "pr-8")}
-			/>
-			{removable && (
-				<button
-					type="button"
-					onClick={onRemove}
-					aria-label={prompt.value ? `Remove "${prompt.value}"` : "Remove prompt"}
-					className="absolute inset-y-0 right-1.5 my-auto flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-				>
-					<X className="size-3.5" />
-				</button>
-			)}
+		<div className={cn("min-w-0", className)}>
+			<div className="relative">
+				{prompt.suggested && (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<span className="absolute inset-y-0 left-2.5 flex items-center text-primary">
+									<Sparkles className="size-3.5" aria-label="Suggested" />
+								</span>
+							}
+						/>
+						<TooltipContent>Suggested. Save to start tracking it, or remove it.</TooltipContent>
+					</Tooltip>
+				)}
+				<Input
+					value={prompt.value}
+					onChange={(e) => onValueChange(e.target.value)}
+					placeholder="Enter prompt text..."
+					className={cn("min-w-0", prompt.suggested && "pl-8", removable && "pr-8")}
+				/>
+				{removable && (
+					<button
+						type="button"
+						onClick={onRemove}
+						aria-label={prompt.value ? `Remove "${prompt.value}"` : "Remove prompt"}
+						className="absolute inset-y-0 right-1.5 my-auto flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+					>
+						<X className="size-3.5" />
+					</button>
+				)}
+			</div>
+			<label
+				htmlFor={sentimentId}
+				className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground"
+			>
+				<Checkbox id={sentimentId} checked={prompt.sentimentOnly ?? false} onCheckedChange={onSentimentChange} />
+				Sentiment Only
+			</label>
 		</div>
 	);
 }
@@ -411,6 +425,7 @@ function PromptRow({
 					<PromptTextField
 						prompt={prompt}
 						onValueChange={(value) => update(index, { value })}
+						onSentimentChange={(sentimentOnly) => update(index, { sentimentOnly })}
 						onRemove={() => remove(index)}
 						className="min-w-0 flex-1"
 					/>
@@ -448,6 +463,7 @@ function PromptRow({
 				<PromptTextField
 					prompt={prompt}
 					onValueChange={(value) => update(index, { value })}
+					onSentimentChange={(sentimentOnly) => update(index, { sentimentOnly })}
 					onRemove={() => remove(index)}
 				/>
 				{showSystemTags && <TagsInput value={prompt.systemTags} onValueChange={() => {}} disabled placeholder="—" />}
@@ -569,6 +585,10 @@ export function PromptsListEditor({
 
 	return (
 		<div className="space-y-4">
+			<p className="text-sm text-muted-foreground">
+				Sentiment-only prompts count toward usage. They affect sentiment across the full history and are excluded from
+				visibility, share of voice, and position scores.
+			</p>
 			{liveSelectedCount > 0 && (
 				<div className="hidden md:flex flex-wrap items-center justify-between gap-x-2 gap-y-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
 					<span className="text-muted-foreground">

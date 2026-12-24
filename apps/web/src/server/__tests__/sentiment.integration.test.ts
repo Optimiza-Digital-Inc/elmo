@@ -2,7 +2,12 @@ import type { MentionAssessment, RunMentionAssessments } from "@workspace/lib/me
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getResponseMatches, getResponseSentimentCounts, type ResponseSearchScope } from "@/lib/postgres-read";
 import type { Sentiment } from "@/lib/sentiment";
-import { getBrandSentiment, getCompetitiveLandscape } from "@/server/analytics-core";
+import {
+	getBrandMentionQuality,
+	getBrandSentiment,
+	getBrandVisibility,
+	getCompetitiveLandscape,
+} from "@/server/analytics-core";
 import { createBrand, createPrompt, createRun, deleteBrand, rebuildRollups } from "@/test/integration/stats-fixtures";
 
 const window = { from: "2026-03-01", to: "2026-03-03", timezone: "UTC" };
@@ -33,7 +38,7 @@ beforeAll(async () => {
 	brandId = await createBrand({ name: "Acme", website: "https://acme.example" });
 	const pricing = await createPrompt(brandId, { value: "acme pricing" });
 	const setup = await createPrompt(brandId, { value: "easiest crm to set up" });
-	const reviews = await createPrompt(brandId, { value: "acme reviews" });
+	const reviews = await createPrompt(brandId, { value: "acme reviews", sentimentOnly: true });
 	// A link-only mention has no passage, so there's nothing to quote.
 	const unquotable = judged("Acme is loved.", "Acme is loved.", "positive", 0.99);
 	const unquotableBrand = unquotable.assessments.brand;
@@ -143,6 +148,19 @@ describe("responses by sentiment", () => {
 });
 
 describe("brand sentiment", () => {
+	it("retains feedback in sentiment when it is the only prompt matching a filter", async () => {
+		const filters = { search: "acme reviews" };
+		const [visibility, quality, sentiment] = await Promise.all([
+			getBrandVisibility(brandId, window, filters),
+			getBrandMentionQuality(brandId, window, filters),
+			getBrandSentiment(brandId, window, filters),
+		]);
+		expect(visibility).toMatchObject({ currentVisibility: null, totalRuns: 0, totalPrompts: 0 });
+		expect(quality.position.average).toBeNull();
+		expect(quality.sentiment.positive).toBe(2);
+		expect(sentiment.prompts).toMatchObject([{ value: "acme reviews", sentiment: { score: 1 } }]);
+	});
+
 	it("splits the current answers by sentiment from each prompt's latest day, as every headline does", async () => {
 		const brand = (await getCompetitiveLandscape(brandId, window)).companies[0];
 		// Pricing's latest answer has no sentiment; set-up's and reviews' latest are positive.

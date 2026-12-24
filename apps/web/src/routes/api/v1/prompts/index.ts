@@ -25,6 +25,7 @@ const createPromptBody = z.object({
 	brandId: z.string().trim().min(1, "brandId is required"),
 	value: z.string().trim().min(1, "value must be a non-empty string"),
 	tags: z.array(z.string()).optional(),
+	sentimentOnly: z.boolean().optional(),
 	rejectDuplicate: z.boolean().default(false),
 });
 
@@ -70,7 +71,7 @@ export const Route = createFileRoute("/api/v1/prompts/")({
 					const [created] = await createPrompts(
 						brand,
 						{
-							prompts: [{ value: body.value, tags: body.tags, enabled: true }],
+							prompts: [{ value: body.value, tags: body.tags, enabled: true, sentimentOnly: body.sentimentOnly }],
 						},
 						body.rejectDuplicate,
 					);

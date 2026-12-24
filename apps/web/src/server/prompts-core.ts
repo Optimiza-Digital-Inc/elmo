@@ -44,6 +44,7 @@ export const bulkPromptInputSchema = z.object({
 			z.object({
 				value: promptValueSchema,
 				tags: promptTagsSchema.optional(),
+				sentimentOnly: z.boolean().optional(),
 				enabled: z.boolean().optional().describe("Whether to start sampling it. Defaults to true."),
 				premiumModels: z.array(z.string()).optional().describe("Premium engines to pair this prompt with."),
 			}),
@@ -55,6 +56,7 @@ export const bulkPromptInputSchema = z.object({
 
 export const promptUpdateFields = {
 	value: promptValueSchema.optional().describe("Replacement text."),
+	sentimentOnly: z.boolean().optional().describe("Include this prompt only in sentiment metrics."),
 	enabled: z.boolean().optional().describe("Whether to keep sampling it."),
 	tags: promptTagsSchema.optional().describe("Replaces the prompt's tags outright."),
 	premiumModels: z.array(z.string()).optional().describe("Replaces the prompt's premium engine pairings."),
@@ -64,7 +66,7 @@ export const updatePromptInputSchema = z
 	.object(promptUpdateFields)
 	.refine(
 		(body) => Object.keys(body).length > 0,
-		"At least one of value, enabled, tags, or premiumModels must be provided",
+		"At least one of value, enabled, sentimentOnly, tags, or premiumModels must be provided",
 	);
 
 export type BulkPromptInput = z.infer<typeof bulkPromptInputSchema>;
@@ -84,6 +86,7 @@ const PROMPT_COLUMNS = {
 	brandId: prompts.brandId,
 	value: prompts.value,
 	enabled: prompts.enabled,
+	sentimentOnly: prompts.sentimentOnly,
 	tags: prompts.tags,
 	systemTags: prompts.systemTags,
 	premiumModels: prompts.premiumModels,
@@ -104,6 +107,7 @@ export function toPromptSummary(prompt: Prompt): PromptSummary {
 		brandId: prompt.brandId,
 		value: prompt.value,
 		enabled: prompt.enabled,
+		sentimentOnly: prompt.sentimentOnly,
 		tags: prompt.tags,
 		systemTags: prompt.systemTags,
 		premiumModels: prompt.premiumModels,
@@ -166,6 +170,7 @@ export async function createPrompts(
 		brandId: brand.id,
 		value: prompt.value,
 		enabled: prompt.enabled ?? true,
+		sentimentOnly: prompt.sentimentOnly ?? false,
 		tags: sanitizeUserTags(prompt.tags ?? []),
 		systemTags: computeSystemTags(prompt.value, brand.name, brand.website),
 		premiumModels: selectPremiumModels(prompt.premiumModels),
@@ -213,6 +218,7 @@ function promptUpdateData(
 		update.value = input.value;
 		update.systemTags = computeSystemTags(input.value, brand.name, brand.website);
 	}
+	if (input.sentimentOnly !== undefined) update.sentimentOnly = input.sentimentOnly;
 	if (input.enabled !== undefined) update.enabled = input.enabled;
 	if (input.tags !== undefined) update.tags = sanitizeUserTags(input.tags);
 	if (input.premiumModels !== undefined) update.premiumModels = nextPremium;

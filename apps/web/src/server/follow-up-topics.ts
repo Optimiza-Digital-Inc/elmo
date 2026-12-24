@@ -23,7 +23,7 @@ type TopicScope = z.infer<typeof scopeSchema>;
 const matches = sql`
 	FROM ${promptRuns} AS r
 	JOIN ${runExtractions} AS e ON e.run_id = r.id AND e.follow_up_key IS NOT NULL
-	JOIN ${prompts} AS p ON p.id = r.prompt_id AND p.brand_id = r.brand_id
+	JOIN ${prompts} AS p ON p.id = r.prompt_id AND p.brand_id = r.brand_id AND NOT p.sentiment_only
 `;
 
 async function filteredMatches(data: TopicScope) {

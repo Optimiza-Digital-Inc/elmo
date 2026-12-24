@@ -16,12 +16,13 @@ export const getPromptRunsFn = noop;
 export const updatePromptsFn = async ({
 	data,
 }: {
-	data: { prompts: Array<{ id?: string; value: string; enabled?: boolean; tags?: string[] }> };
+	data: { prompts: Array<{ id?: string; value: string; enabled?: boolean; sentimentOnly?: boolean; tags?: string[] }> };
 }) =>
 	data.prompts.map((p, i) => ({
 		id: p.id ?? `mock-new-${i}`,
 		value: p.value,
 		enabled: p.enabled ?? true,
+		sentimentOnly: p.sentimentOnly ?? false,
 		tags: p.tags ?? [],
 		systemTags: [] as string[],
 	}));

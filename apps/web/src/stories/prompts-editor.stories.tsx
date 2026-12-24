@@ -94,6 +94,19 @@ async function requestSuggestions(canvas: ReturnType<typeof within>, name = /sug
 	await userEvent.click(dialog.getByRole("button", { name: /generate suggestions/i }));
 }
 
+export const SentimentOnly: Story = {
+	args: { ...Default.args, initialPrompts: [prompts[1]!] },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const checkbox = () =>
+			canvas.getAllByRole("checkbox", { name: "Sentiment Only" }).find((item) => item.getClientRects().length > 0)!;
+		await userEvent.click(checkbox());
+		await userEvent.click(await within(document.body).findByRole("button", { name: /save changes/i }));
+		await expect(checkbox()).toBeChecked();
+		await expect(canvas.getAllByRole("switch", { name: "Disable prompt" })[0]!).toBeChecked();
+	},
+};
+
 export const SuggestPrompts: Story = {
 	args: Default.args,
 	render: (args) => {

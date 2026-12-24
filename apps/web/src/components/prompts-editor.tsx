@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { MAX_PROMPTS } from "@workspace/lib/constants";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -20,7 +21,6 @@ import {
 } from "@/components/prompt-suggestions";
 import { type EditablePrompt, type PremiumAllowance, PromptsListEditor } from "@/components/prompts-list-editor";
 import { UnsavedChangesBar } from "@/components/unsaved-changes-bar";
-import { useInvalidatePromptsSummary } from "@/hooks/use-prompts-summary";
 import { trackEvent } from "@/lib/posthog";
 import { useWriteErrorMessage } from "@/lib/write-errors";
 import { updatePromptsFn } from "@/server/prompts";
@@ -29,6 +29,7 @@ interface PromptRow {
 	id: string;
 	value: string;
 	enabled: boolean;
+	sentimentOnly?: boolean;
 	tags?: string[] | null;
 	systemTags?: string[] | null;
 	premiumModels?: string[] | null;
@@ -56,6 +57,7 @@ function toEditablePrompts(rows: PromptRow[]): EditablePrompt[] {
 			_key: p.id,
 			value: p.value,
 			enabled: p.enabled,
+			sentimentOnly: p.sentimentOnly ?? false,
 			tags: p.tags || [],
 			systemTags: p.systemTags || [],
 			premiumModels: p.premiumModels ?? [],
@@ -83,6 +85,7 @@ function classifyPrompt(
 	const edited =
 		prompt.value.trim() !== prev.value.trim() ||
 		prompt.enabled !== prev.enabled ||
+		prompt.sentimentOnly !== prev.sentimentOnly ||
 		!sameModels(prompt.premiumModels, prev.premiumModels) ||
 		!sameTags(prompt.tags, prev.tags);
 	return edited ? "edited" : null;
@@ -118,7 +121,7 @@ export function PromptsEditor({ initialPrompts, brandId, pageTitle, pageDescript
 	const [error, setError] = useState<string | null>(null);
 	const suggestionsRef = useRef<HTMLDivElement>(null);
 	const saveInProgress = useRef(false);
-	const invalidatePromptsSummary = useInvalidatePromptsSummary();
+	const queryClient = useQueryClient();
 	const writeError = useWriteErrorMessage();
 
 	const { changedKeys, removedCount, addedCount, editedCount } = useMemo(
@@ -157,6 +160,7 @@ export function PromptsEditor({ initialPrompts, brandId, pageTitle, pageDescript
 					...(p.id ? { id: p.id } : {}),
 					value: p.value.trim(),
 					enabled: p.enabled,
+					sentimentOnly: p.sentimentOnly ?? false,
 					tags: p.tags,
 					premiumModels: p.premiumModels,
 				})),
@@ -177,7 +181,7 @@ export function PromptsEditor({ initialPrompts, brandId, pageTitle, pageDescript
 			const next = toEditablePrompts(saved);
 			setPrompts(next);
 			setBaseline(next);
-			invalidatePromptsSummary(brandId);
+			queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(brandId) });
 		} catch (err) {
 			console.error("Error saving prompts:", err);
 			setError(writeError(err, "Failed to save prompts."));

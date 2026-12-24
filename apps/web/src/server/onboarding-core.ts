@@ -46,6 +46,7 @@ const promptInputSchema = z.object({
 	value: z.string().min(1),
 	tags: z.array(z.string()).optional().default([]),
 	enabled: z.boolean().optional().default(true),
+	sentimentOnly: z.boolean().optional(),
 });
 
 type CompetitorInput = z.infer<typeof competitorInputSchema>;
@@ -237,7 +238,7 @@ async function insertPrompts(args: {
 	brandId: string;
 	brandName: string;
 	website: string | null;
-	source: { value: string; tags: string[]; enabled: boolean }[];
+	source: PromptInput[];
 	dedupeAgainstExisting: boolean;
 	conn?: DbConnection;
 	/** The brand row may still be uncommitted, so a lookup would find nothing. */
@@ -258,6 +259,7 @@ async function insertPrompts(args: {
 		brandId: string;
 		value: string;
 		enabled: boolean;
+		sentimentOnly?: boolean;
 		tags: string[];
 		systemTags: string[];
 	}> = [];
@@ -271,6 +273,7 @@ async function insertPrompts(args: {
 			brandId: args.brandId,
 			value,
 			enabled: p.enabled,
+			sentimentOnly: p.sentimentOnly,
 			tags: p.tags,
 			systemTags: computeSystemTags(value, args.brandName, args.website),
 		});
@@ -332,6 +335,7 @@ export async function createBrand(input: CreateBrandInput): Promise<BrandResult>
 				value: p.value,
 				tags: sanitizeUserTags(p.tags ?? []),
 				enabled: p.enabled ?? true,
+				sentimentOnly: p.sentimentOnly,
 			})),
 			dedupeAgainstExisting: false,
 			conn: tx,
@@ -409,6 +413,7 @@ export async function saveWizardOnboarding(input: WizardOnboardingInput, draftOn
 				value: p.value,
 				tags: sanitizeUserTags(p.tags ?? []),
 				enabled: p.enabled ?? true,
+				sentimentOnly: p.sentimentOnly,
 			})),
 			dedupeAgainstExisting: true,
 			conn: tx,

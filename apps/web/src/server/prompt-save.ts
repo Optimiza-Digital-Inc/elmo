@@ -4,6 +4,7 @@ export interface SubmittedPrompt {
 	id?: string;
 	value: string;
 	enabled: boolean;
+	sentimentOnly?: boolean;
 	tags?: string[];
 	premiumModels?: string[];
 }

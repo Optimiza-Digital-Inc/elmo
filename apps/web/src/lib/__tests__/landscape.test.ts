@@ -56,6 +56,32 @@ const input = {
 };
 
 describe("buildLandscape", () => {
+	it("includes sentiment-only answers in sentiment without moving any company's visibility, share, or position", () => {
+		const assessments = { positive_runs: 3, positioned_runs: 3, position_sum: 9 };
+		const normal = buildLandscape(input);
+		const mixed = buildLandscape({
+			...input,
+			sentimentOnlyIds: new Set(["feedback"]),
+			runs: [...input.runs, run("feedback", "chatgpt", input.dates[1], 12, 3, 3, assessments)],
+			competitorRuns: [...input.competitorRuns, competitorRun("feedback", "chatgpt", input.dates[1], 3, assessments)],
+		});
+		for (const [index, company] of mixed.companies.entries()) {
+			for (const metric of ["position", "visibility", "share"] as const) {
+				expect(company.series[metric]).toEqual(normal.companies[index].series[metric]);
+				expect(company.byModel.chatgpt[metric]).toBe(normal.companies[index].byModel.chatgpt[metric]);
+				expect(brandRank(mixed, metric)).toBe(brandRank(normal, metric));
+			}
+		}
+		expect(mixed.companies[0].sentiments.positive).toBe(8);
+		expect(mixed.companies[1].sentiments.positive).toBe(3);
+	});
+
+	it("leaves scoring metrics empty when all tracked prompts are sentiment only", () => {
+		const result = buildLandscape({ ...input, sentimentOnlyIds: new Set(["p1", "p2"]) });
+		expect(result.companies[0].totals).toEqual({ sentiment: 0.5, visibility: null, share: null, position: null });
+		expect(result.companies[1].series.position).toEqual([null, null, null]);
+	});
+
 	it("carries each prompt's latest result over the days it didn't run, as the visibility page does", () => {
 		const [acme] = buildLandscape(input).companies;
 		// p2 hasn't run on the first day, so its first result stands in for it.

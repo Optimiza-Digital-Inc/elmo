@@ -123,8 +123,12 @@ function analyticsScope(
 	};
 }
 
-async function resolveScope(brandId: string, filters: AnalyticsFilters) {
-	const resolved = await resolveFilteredPrompts(brandId, { tags: filters.tags, search: filters.search });
+async function resolveScope(brandId: string, filters: AnalyticsFilters, includeSentimentOnly = false) {
+	const resolved = await resolveFilteredPrompts(brandId, {
+		tags: filters.tags,
+		search: filters.search,
+		includeSentimentOnly,
+	});
 	return {
 		promptIds: resolved.map((prompt) => prompt.id),
 		brandedPromptIds: resolved
@@ -553,13 +557,21 @@ export async function getBrandMentionQuality(
 	window: AnalyticsWindow,
 	filters: AnalyticsFilters = {},
 ): Promise<BrandMentionQuality> {
-	const { promptIds } = await resolveScope(brandId, filters);
+	const { promptIds, prompts: resolvedPrompts } = await resolveScope(brandId, filters, true);
 	if (promptIds.length === 0) {
 		return { sentiment: { ...sentimentSummary(NO_ASSESSMENTS), series: [] }, position: { average: null, series: [] } };
 	}
 	const bounds = windowInstants(window);
 	const dateRange = generateDateRange(bounds.start, new Date(bounds.end.getTime() - 1));
-	const rows = await getDailyAssessments(analyticsScope(brandId, window, promptIds, filters));
+	const rankedIds = resolvedPrompts.filter((prompt) => !prompt.sentimentOnly).map((prompt) => prompt.id);
+	const assessments = (ids: string[]) => getDailyAssessments(analyticsScope(brandId, window, ids, filters));
+	const allRows = assessments(promptIds);
+	const [rows, positionRows] = await Promise.all([
+		allRows,
+		rankedIds.length === promptIds.length ? allRows : assessments(rankedIds),
+	]);
+	const positions = new Map(positionRows.map((row) => [row.date, row]));
+	const positionTotals = sumAssessments(positionRows);
 	const byDate = new Map(rows.map((row) => [row.date, row]));
 	const day = (date: string) => byDate.get(date) ?? NO_ASSESSMENTS;
 	const totals = sumAssessments(rows);
@@ -569,10 +581,10 @@ export async function getBrandMentionQuality(
 			series: dateRange.map((date) => ({ date, ...sentimentCounts(day(date)) })),
 		},
 		position: {
-			average: averagePosition(totals.position_sum, totals.positioned_runs),
+			average: averagePosition(positionTotals.position_sum, positionTotals.positioned_runs),
 			series: dateRange.map((date) => ({
 				date,
-				average: averagePosition(day(date).position_sum, day(date).positioned_runs),
+				average: averagePosition(positions.get(date)?.position_sum ?? 0, positions.get(date)?.positioned_runs ?? 0),
 			})),
 		},
 	};
@@ -617,7 +629,7 @@ export async function getCompetitiveLandscape(
 			.select({ name: competitors.name, domains: competitors.domains })
 			.from(competitors)
 			.where(eq(competitors.brandId, brandId)),
-		resolveScope(brandId, filters),
+		resolveScope(brandId, filters, true),
 	]);
 	const bounds = windowInstants(window);
 	const dates = generateDateRange(bounds.start, new Date(bounds.end.getTime() - 1));
@@ -631,7 +643,8 @@ export async function getCompetitiveLandscape(
 		resolved.promptIds.length === 0
 			? [[], []]
 			: await Promise.all([getPromptModelDailyRuns(scope), getPromptModelDailyCompetitors(scope)]);
-	return buildLandscape({ brand, competitors: tracked, dates, runs, competitorRuns });
+	const sentimentOnlyIds = new Set(resolved.prompts.filter((p) => p.sentimentOnly).map((p) => p.id));
+	return buildLandscape({ brand, competitors: tracked, dates, runs, competitorRuns, sentimentOnlyIds });
 }
 
 export interface SentimentQuote {
@@ -669,7 +682,7 @@ export async function getBrandSentiment(
 	window: AnalyticsWindow,
 	filters: AnalyticsFilters = {},
 ): Promise<BrandSentiment> {
-	const resolved = await resolveScope(brandId, filters);
+	const resolved = await resolveScope(brandId, filters, true);
 	const scope = analyticsScope(brandId, window, resolved.promptIds, filters);
 	const [perPrompt, quotes] = await Promise.all([
 		resolved.promptIds.length > 0 ? getPerPromptRunStats(scope) : [],

@@ -60,7 +60,7 @@ export async function deleteBrand(brandId: string) {
 
 export async function createPrompt(
 	brandId: string,
-	opts: { value?: string; tags?: string[]; systemTags?: string[]; enabled?: boolean } = {},
+	opts: { value?: string; tags?: string[]; systemTags?: string[]; enabled?: boolean; sentimentOnly?: boolean } = {},
 ) {
 	const [row] = await db
 		.insert(prompts)
@@ -70,6 +70,7 @@ export async function createPrompt(
 			tags: opts.tags ?? [],
 			systemTags: opts.systemTags ?? ["unbranded"],
 			enabled: opts.enabled ?? true,
+			sentimentOnly: opts.sentimentOnly,
 		})
 		.returning({ id: prompts.id });
 	return row.id;

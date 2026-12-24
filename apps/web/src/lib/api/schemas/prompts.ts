@@ -6,6 +6,7 @@ export const promptSchema = z.object({
 	brandId: z.string(),
 	value: z.string(),
 	enabled: z.boolean(),
+	sentimentOnly: z.boolean(),
 	tags: z.array(z.string()),
 	systemTags: z.array(z.string()),
 	createdAt: z.iso.datetime({ offset: true }),
