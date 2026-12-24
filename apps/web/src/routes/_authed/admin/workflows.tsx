@@ -383,7 +383,15 @@ function RetryJobFooter({
 	);
 }
 
-function JobDetailsDialog({ job, onRetrySuccess }: { job: RecentJob; onRetrySuccess?: () => void }) {
+function JobDetailsDialog({
+	job,
+	canRetry,
+	onRetrySuccess,
+}: {
+	job: RecentJob;
+	canRetry: boolean;
+	onRetrySuccess?: () => void;
+}) {
 	const isFailed = job.status === "failed";
 	const [isOpen, setIsOpen] = useState(false);
 	const { logs, loading: logsLoading, error: logsError } = useJobLogs(job.id, isOpen);
@@ -438,7 +446,9 @@ function JobDetailsDialog({ job, onRetrySuccess }: { job: RecentJob; onRetrySucc
 						<p className="text-muted-foreground mb-1">Execution Logs</p>
 						<JobLogsPanel logs={logs} loading={logsLoading} error={logsError} />
 					</div>
-					{isFailed && <RetryJobFooter job={job} onClose={() => setIsOpen(false)} onRetrySuccess={onRetrySuccess} />}
+					{isFailed && canRetry && (
+						<RetryJobFooter job={job} onClose={() => setIsOpen(false)} onRetrySuccess={onRetrySuccess} />
+					)}
 				</div>
 			</DialogContent>
 		</Dialog>
@@ -480,6 +490,7 @@ function BrandRow({
 								onClick={(e) => e.stopPropagation()}
 							>
 								{brand.brandName}
+								{!brand.enabled && " (Inactive)"}
 							</Link>
 							<p className="text-xs text-muted-foreground">{brand.website}</p>
 						</div>
@@ -597,7 +608,9 @@ function BrandRow({
 														<SchedulerCell info={prompt.schedulerInfo} />
 													</TableCell>
 													<TableCell className="text-center">
-														{latestJob && <JobDetailsDialog job={latestJob} onRetrySuccess={onRefresh} />}
+														{latestJob && (
+															<JobDetailsDialog canRetry={prompt.enabled} job={latestJob} onRetrySuccess={onRefresh} />
+														)}
 													</TableCell>
 													<TableCell className="text-center">
 														{showRetry && <RetryButton promptId={prompt.promptId} onSuccess={onRefresh} />}

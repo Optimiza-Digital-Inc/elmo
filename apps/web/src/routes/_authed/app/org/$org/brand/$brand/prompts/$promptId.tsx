@@ -42,6 +42,8 @@ type PromptMetadata = {
 	brandId: string;
 	value: string;
 	enabled: boolean;
+	brandEnabled: boolean;
+	sentimentOnly: boolean;
 	tags: string[];
 	systemTags: string[];
 	nextRunAt?: string | null;
@@ -130,7 +132,10 @@ function PromptHeader({
 				</div>
 			) : (
 				<div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-					{promptMeta?.enabled ? (
+					{promptMeta?.sentimentOnly && <span className="text-muted-foreground">Sentiment Only</span>}
+					{promptMeta?.brandEnabled === false ? (
+						<span className="text-muted-foreground">Brand Inactive</span>
+					) : promptMeta?.enabled ? (
 						<span className="inline-flex items-center gap-1.5 text-green-700">
 							<span className="relative flex h-2 w-2">
 								<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />

@@ -6,17 +6,25 @@ import { getDefaultDelayHours } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import {
 	type Brand,
+	brandOpportunities,
 	brands,
+	citations,
+	competitors,
 	member,
 	organization,
 	type Prompt,
+	promptRuns,
 	prompts,
+	rollupDirty,
 	rollupPromptRuns,
+	usageEvents,
 	user,
 } from "@workspace/lib/db/schema";
 import { assertCadenceAllowed, getBrandOrganizationId, getOrgEntitlementsMap } from "@workspace/lib/entitlements";
 import { analyzeBrand } from "@workspace/lib/onboarding";
 import type { ModelConfig } from "@workspace/lib/providers";
+import { PROCESS_PROMPT_QUEUE } from "@workspace/lib/queues/prompt-jobs";
+import { lockBrandRollups } from "@workspace/lib/rollups";
 import {
 	type PromptRunPlan,
 	resolveBrandPromptRunPlans,
@@ -24,10 +32,11 @@ import {
 	targetKey,
 	targetOverdueStatus,
 } from "@workspace/lib/run-policy";
-import { count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import { Client } from "pg";
 import { z } from "zod";
 import { isAdmin, requireAuthSession } from "@/lib/auth/helpers";
+import { expeditePromptRuns } from "@/lib/expedite-prompts";
 import { sendImmediatePromptJob } from "@/lib/job-scheduler";
 
 async function requireAdmin() {
@@ -211,7 +220,7 @@ export const getAdminStatsFn = createServerFn({ method: "GET" }).handler(async (
 				...brand,
 				organizationSlug: organizationSegment(orgSlugs, brand.organizationId),
 				totalPrompts: promptCounts[0]?.total || 0,
-				activePrompts: promptCounts[0]?.active || 0,
+				activePrompts: brand.enabled ? (promptCounts[0]?.active ?? 0) : 0,
 				promptRuns7Days: runStats?.runs_7d || 0,
 				promptRuns30Days: runStats?.runs_30d || 0,
 				lastPromptRunAt: runStats?.last_run_at ? new Date(runStats.last_run_at) : null,
@@ -237,6 +246,63 @@ export const getAdminStatsFn = createServerFn({ method: "GET" }).handler(async (
 		})),
 	};
 });
+
+export const setBrandEnabledFn = createServerFn({ method: "POST" })
+	.validator(z.object({ brandId: z.string().min(1), enabled: z.boolean() }))
+	.handler(async ({ data }) => {
+		await requireAdmin();
+		const [brand] = await db
+			.update(brands)
+			.set({ enabled: data.enabled, updatedAt: new Date() })
+			.where(eq(brands.id, data.brandId))
+			.returning({ id: brands.id });
+		if (!brand) throw new Error("Brand not found");
+		if (data.enabled) {
+			const rows = await db
+				.select({ id: prompts.id })
+				.from(prompts)
+				.where(and(eq(prompts.brandId, brand.id), eq(prompts.enabled, true)));
+			await expeditePromptRuns(rows.map((p) => p.id));
+		}
+	});
+
+export const deleteBrandFn = createServerFn({ method: "POST" })
+	.validator(z.object({ brandId: z.string().min(1), confirmation: z.string().min(1) }))
+	.handler(async ({ data }) => {
+		await requireAdmin();
+		await db.transaction(async (tx) => {
+			await lockBrandRollups(tx, data.brandId);
+			const [brand] = await tx
+				.select({ name: brands.name })
+				.from(brands)
+				.where(eq(brands.id, data.brandId))
+				.for("update");
+			if (!brand) throw new Error("Brand not found");
+			if (brand.name !== data.confirmation) throw new Error("Brand name does not match");
+			await tx.select({ id: prompts.id }).from(prompts).where(eq(prompts.brandId, data.brandId)).for("update");
+			const queues = await tx.execute(sql`
+				SELECT table_name FROM information_schema.tables
+				WHERE table_schema = 'pgboss' AND table_name IN ('job', 'archive')
+			`);
+			for (const row of queues.rows) {
+				const table = row.table_name === "job" ? sql`pgboss.job` : sql`pgboss.archive`;
+				await tx.execute(sql`
+					DELETE FROM ${table}
+					WHERE data->>'brandId' = ${data.brandId}
+					   OR (name = ${PROCESS_PROMPT_QUEUE} AND data->>'promptId' IN
+					       (SELECT id::text FROM prompts WHERE brand_id = ${data.brandId}))
+				`);
+			}
+			await tx.delete(citations).where(eq(citations.brandId, data.brandId));
+			await tx.delete(promptRuns).where(eq(promptRuns.brandId, data.brandId));
+			await tx.delete(prompts).where(eq(prompts.brandId, data.brandId));
+			await tx.delete(competitors).where(eq(competitors.brandId, data.brandId));
+			await tx.delete(brandOpportunities).where(eq(brandOpportunities.brandId, data.brandId));
+			await tx.delete(usageEvents).where(eq(usageEvents.brandId, data.brandId));
+			await tx.delete(rollupDirty).where(eq(rollupDirty.brandId, data.brandId));
+			await tx.delete(brands).where(eq(brands.id, data.brandId));
+		});
+	});
 
 export const updateDelayOverrideFn = createServerFn({ method: "POST" })
 	.validator(
@@ -738,7 +804,7 @@ function targetFreshness(
 
 function promptWorkflowStatus(
 	prompt: { id: string; value: string; enabled: boolean; createdAt: Date },
-	brand: { id: string; name: string },
+	brand: { id: string; name: string; enabled: boolean },
 	context: WorkflowContext,
 ) {
 	const targets = context.runPlans.get(prompt.id)?.targets ?? [];
@@ -759,12 +825,13 @@ function promptWorkflowStatus(
 			promptValue: prompt.value,
 			brandId: brand.id,
 			brandName: brand.name,
-			enabled: prompt.enabled,
+			enabled: brand.enabled && prompt.enabled,
 			runFrequencyMs: intervalMsOf(targets),
 			lastRunsByTarget,
-			schedulerInfo: scheduleInfo
-				? { exists: true, nextRunAt: scheduleInfo.nextRunAt, cadenceHours: scheduleInfo.cadenceHours }
-				: NO_SCHEDULER,
+			schedulerInfo:
+				brand.enabled && scheduleInfo
+					? { exists: true, nextRunAt: scheduleInfo.nextRunAt, cadenceHours: scheduleInfo.cadenceHours }
+					: NO_SCHEDULER,
 			recentFailures: context.failuresByPrompt.get(prompt.id) || 0,
 			jobStatus: (activeJob?.state ?? "none") as "active" | "created" | "retry" | "none",
 		},
@@ -921,11 +988,14 @@ export const retryJobFn = createServerFn({ method: "POST" })
 			throw new Error("promptId is required");
 		}
 
-		const prompt = await db.query.prompts.findFirst({
-			where: eq(prompts.id, targetPromptId),
-		});
+		const [prompt] = await db
+			.select({ enabled: prompts.enabled, brandEnabled: brands.enabled })
+			.from(prompts)
+			.innerJoin(brands, eq(brands.id, prompts.brandId))
+			.where(eq(prompts.id, targetPromptId));
 
 		if (!prompt) throw new Error("Prompt not found");
+		if (!prompt.brandEnabled) throw new Error("Brand is inactive");
 		if (!prompt.enabled) throw new Error("Prompt is disabled");
 
 		const success = await sendImmediatePromptJob(targetPromptId);

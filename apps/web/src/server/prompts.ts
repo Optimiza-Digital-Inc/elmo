@@ -53,32 +53,35 @@ export const getPromptMetadataFn = createServerFn({ method: "GET" })
 	.handler(async ({ data }) => {
 		await requireBrandSession(data.brandId);
 
-		const prompt = await db.query.prompts.findFirst({
-			where: and(eq(prompts.id, data.promptId), eq(prompts.brandId, data.brandId)),
-		});
+		const [row] = await db
+			.select({ prompt: prompts, brandEnabled: brands.enabled })
+			.from(prompts)
+			.innerJoin(brands, eq(brands.id, prompts.brandId))
+			.where(and(eq(prompts.id, data.promptId), eq(prompts.brandId, data.brandId)));
 
-		if (!prompt) {
-			return null;
-		}
+		if (!row) return null;
+		const { prompt, brandEnabled } = row;
 
 		let nextRunAt: string | null = null;
-		try {
-			const result = await db.execute(sql`
-				SELECT start_after
-				FROM pgboss.job
-				WHERE name = 'process-prompt'
-				  AND state IN ('created', 'retry')
-				  AND (data->>'promptId') = ${data.promptId}
-				  AND start_after > NOW()
-				ORDER BY start_after ASC
-				LIMIT 1
-			`);
-			const row = result.rows?.[0] as { start_after?: string } | undefined;
-			if (row?.start_after) {
-				nextRunAt = new Date(row.start_after).toISOString();
+		if (prompt.enabled && brandEnabled) {
+			try {
+				const result = await db.execute(sql`
+					SELECT start_after
+					FROM pgboss.job
+					WHERE name = 'process-prompt'
+					  AND state IN ('created', 'retry')
+					  AND (data->>'promptId') = ${data.promptId}
+					  AND start_after > NOW()
+					ORDER BY start_after ASC
+					LIMIT 1
+				`);
+				const row = result.rows?.[0] as { start_after?: string } | undefined;
+				if (row?.start_after) {
+					nextRunAt = new Date(row.start_after).toISOString();
+				}
+			} catch {
+				// pgboss schema may not exist yet — that's fine
 			}
-		} catch {
-			// pgboss schema may not exist yet — that's fine
 		}
 
 		return {
@@ -88,6 +91,7 @@ export const getPromptMetadataFn = createServerFn({ method: "GET" })
 			enabled: prompt.enabled,
 			tags: prompt.tags || [],
 			systemTags: prompt.systemTags || [],
+			brandEnabled,
 			nextRunAt,
 		};
 	});

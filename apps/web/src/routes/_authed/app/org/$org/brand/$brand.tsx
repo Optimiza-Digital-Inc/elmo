@@ -99,5 +99,19 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand")({
 	},
 	staleTime: 5 * 60 * 1000,
 	pendingComponent: BrandLayoutSkeleton,
-	component: () => <Outlet />,
+	component: BrandLayout,
 });
+
+function BrandLayout() {
+	const { brand, trackingState } = Route.useLoaderData();
+	return (
+		<>
+			{trackingState === "disabled" && (
+				<p role="status" className="mb-4 rounded-md border bg-muted px-4 py-3 text-sm">
+					Tracking is inactive for {brand.name}. An admin can reactivate this brand to resume prompt runs.
+				</p>
+			)}
+			<Outlet />
+		</>
+	);
+}

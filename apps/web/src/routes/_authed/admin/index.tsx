@@ -24,9 +24,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Settings, TrendingDown, TrendingUp } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { useOrganizationsChanged } from "@/hooks/use-organizations";
 import { pageHead } from "@/lib/route-head";
 import { useWriteErrorMessage } from "@/lib/write-errors";
-import { getAdminStatsFn, updateDelayOverrideFn } from "@/server/admin";
+import { deleteBrandFn, getAdminStatsFn, setBrandEnabledFn, updateDelayOverrideFn } from "@/server/admin";
 
 interface BrandStats {
 	id: string;
@@ -255,12 +256,96 @@ function ActivityIndicator({ added, removed }: { added: number; removed: number 
 	);
 }
 
+function BrandActions({ brand, onUpdate }: { brand: BrandStats; onUpdate: () => void }) {
+	const [open, setOpen] = useState(false);
+	const organizationsChanged = useOrganizationsChanged();
+	const [confirmation, setConfirmation] = useState("");
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const writeError = useWriteErrorMessage();
+
+	async function submit(remove: boolean) {
+		setPending(true);
+		setError(null);
+		try {
+			if (remove) {
+				await deleteBrandFn({ data: { brandId: brand.id, confirmation } });
+			} else {
+				await setBrandEnabledFn({ data: { brandId: brand.id, enabled: !brand.enabled } });
+			}
+			setOpen(false);
+			onUpdate();
+			await organizationsChanged();
+		} catch (err) {
+			setError(writeError(err, "Couldn’t update the brand."));
+		} finally {
+			setPending(false);
+		}
+	}
+
+	return (
+		<div className="flex items-center gap-2">
+			<DelayOverrideDialog brand={brand} onUpdate={onUpdate} />
+			<Button size="sm" variant="outline" disabled={pending} onClick={() => submit(false)}>
+				{brand.enabled ? "Deactivate" : "Activate"}
+			</Button>
+			<Dialog
+				open={open}
+				onOpenChange={(next) => {
+					if (pending) return;
+					setOpen(next);
+					setConfirmation("");
+					setError(null);
+				}}
+			>
+				<DialogTrigger render={<Button size="sm" variant="ghost" className="text-destructive" disabled={pending} />}>
+					Delete Brand
+				</DialogTrigger>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Delete {brand.name}?</DialogTitle>
+						<DialogDescription>
+							This permanently deletes this brand, its prompts, responses, competitors, and all historical statistics.
+							This action cannot be undone.
+						</DialogDescription>
+					</DialogHeader>
+					<Label htmlFor="confirm-brand">Type {brand.name} to confirm.</Label>
+					<Input id="confirm-brand" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+					{error && (
+						<p role="alert" className="text-sm text-destructive">
+							{error}
+						</p>
+					)}
+					<DialogFooter>
+						<Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
+							Cancel
+						</Button>
+						<Button
+							variant="destructive"
+							disabled={pending || confirmation !== brand.name}
+							onClick={() => submit(true)}
+						>
+							Delete Brand
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+			{!open && error && (
+				<p role="alert" className="text-sm text-destructive">
+					{error}
+				</p>
+			)}
+		</div>
+	);
+}
+
 /** One brand's row in the admin table. A brand is overdue when its last run is
  *  older than the delay it currently runs on. */
 function BrandStatsRow({ brand, onUpdate }: { brand: BrandStats; onUpdate: () => void }) {
 	const defaultDelayHours = useDefaultDelayHours();
 	const currentDelayHours = brand.delayOverrideHours ?? defaultDelayHours;
 	const isOverdue =
+		brand.enabled &&
 		brand.lastPromptRunAt !== null &&
 		brand.activePrompts > 0 &&
 		Date.now() - new Date(brand.lastPromptRunAt).getTime() > currentDelayHours * 60 * 60 * 1000;
@@ -276,6 +361,7 @@ function BrandStatsRow({ brand, onUpdate }: { brand: BrandStats; onUpdate: () =>
 					>
 						{brand.name}
 					</Link>
+					{!brand.enabled && <span className="ml-2 text-xs text-muted-foreground">Inactive</span>}
 					<div className="text-xs text-muted-foreground">{brand.website}</div>
 				</div>
 			</TableCell>
@@ -312,7 +398,7 @@ function BrandStatsRow({ brand, onUpdate }: { brand: BrandStats; onUpdate: () =>
 				</div>
 			</TableCell>
 			<TableCell>
-				<DelayOverrideDialog brand={brand} onUpdate={onUpdate} />
+				<BrandActions brand={brand} onUpdate={onUpdate} />
 			</TableCell>
 		</TableRow>
 	);
