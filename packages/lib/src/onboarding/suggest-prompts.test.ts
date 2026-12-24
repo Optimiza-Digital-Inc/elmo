@@ -45,12 +45,14 @@ describe("suggestPrompts", () => {
 			brandName: "Acme",
 			existingPrompts: ["best running shoes"],
 			existingTags: ["trail"],
+			instructions: "Focus on beginner runners in Spain.",
 			competitors: ["Globex"],
 		});
 		const prompt = vi.mocked(runStructuredResearchPrompt).mock.calls[0]?.[0];
 
 		expect(prompt).toContain("- best running shoes");
 		expect(prompt).toContain("Globex");
+		expect(prompt).toContain("Focus on beginner runners in Spain.");
 		expect(prompt).toContain("trail");
 	});
 

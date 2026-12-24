@@ -13,6 +13,7 @@ export const startPromptSuggestionsFn = createServerFn({ method: "POST" })
 	.validator(
 		z.object({
 			brandId: z.string().min(1),
+			instructions: z.string().trim().max(1000).optional(),
 			exclude: z
 				.array(z.string().max(500))
 				.max(MAX_PROMPTS * 2)

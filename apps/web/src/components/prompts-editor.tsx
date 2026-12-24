@@ -1,5 +1,15 @@
 import { MAX_PROMPTS } from "@workspace/lib/constants";
 import { Button } from "@workspace/ui/components/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@workspace/ui/components/dialog";
+import { Label } from "@workspace/ui/components/label";
+import { Textarea } from "@workspace/ui/components/textarea";
 import { Sparkles } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -118,6 +128,7 @@ export function PromptsEditor({ initialPrompts, brandId, pageTitle, pageDescript
 
 	const filledValues = useMemo(() => prompts.map((p) => p.value).filter((v) => v.trim().length > 0), [prompts]);
 	const suggestions = usePromptSuggestions({ brandId, prompts, setPrompts });
+	const suggestionsDisabled = suggestions.running || filledValues.length >= MAX_PROMPTS || suggestions.remaining === 0;
 	const isDirty = changedKeys.size > 0 || removedCount > 0;
 	const summary = [
 		addedCount && `${addedCount} added`,
@@ -187,13 +198,40 @@ export function PromptsEditor({ initialPrompts, brandId, pageTitle, pageDescript
 					variant="outline"
 					type="button"
 					onClick={suggestions.start}
-					disabled={suggestions.running || filledValues.length >= MAX_PROMPTS || suggestions.remaining === 0}
+					disabled={suggestionsDisabled}
 					className="flex shrink-0 items-center gap-2 cursor-pointer"
 				>
 					<Sparkles className="h-4 w-4" /> Suggest Prompts
 				</Button>
 			</div>
 
+			<Dialog open={suggestions.dialogOpen} onOpenChange={suggestions.setDialogOpen}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Suggest Prompts</DialogTitle>
+						<DialogDescription>
+							Guide the AI toward an audience, location, or topic. Leave this blank for general suggestions.
+						</DialogDescription>
+					</DialogHeader>
+					<Label htmlFor="suggestion-instructions">Instructions (Optional)</Label>
+					<Textarea
+						id="suggestion-instructions"
+						rows={4}
+						maxLength={1000}
+						placeholder="Focus on first-time buyers comparing budget options in Dubai."
+						value={suggestions.instructions}
+						onChange={(event) => suggestions.setInstructions(event.target.value)}
+					/>
+					<DialogFooter>
+						<Button type="button" variant="outline" onClick={() => suggestions.setDialogOpen(false)}>
+							Cancel
+						</Button>
+						<Button type="button" onClick={suggestions.generate} disabled={suggestionsDisabled}>
+							<Sparkles className="size-4" /> Generate Suggestions
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 			<PromptsListEditor
 				prompts={prompts}
 				onChange={setPrompts}

@@ -87,6 +87,13 @@ const removeButtons = (canvas: ReturnType<typeof within>, prompt: string) =>
 const findRemoveButton = async (canvas: ReturnType<typeof within>, prompt: string) =>
 	(await canvas.findAllByRole("button", { name: `Remove "${prompt}"` }))[0]!;
 
+async function requestSuggestions(canvas: ReturnType<typeof within>, name = /suggest prompts/i, instructions?: string) {
+	await userEvent.click(canvas.getByRole("button", { name }));
+	const dialog = within(await within(document.body).findByRole("dialog"));
+	if (instructions) await userEvent.type(dialog.getByRole("textbox"), instructions);
+	await userEvent.click(dialog.getByRole("button", { name: /generate suggestions/i }));
+}
+
 export const SuggestPrompts: Story = {
 	args: Default.args,
 	render: (args) => {
@@ -95,7 +102,7 @@ export const SuggestPrompts: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("button", { name: /suggest prompts/i }));
+		await requestSuggestions(canvas, /suggest prompts/i, "Focus on first-time buyers.");
 
 		await findRemoveButton(canvas, SUGGESTIONS[0]!.prompt);
 		await expect(canvas.getByText("4 runs left today")).toBeVisible();
@@ -115,7 +122,7 @@ export const SuggestPromptsLoading: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("button", { name: /suggest prompts/i }));
+		await requestSuggestions(canvas);
 		await expect(await canvas.findByText(/suggesting prompts\. this usually takes/i)).toBeVisible();
 		await expect(canvas.getByRole("button", { name: /suggest prompts/i })).toBeDisabled();
 		await expect(canvas.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
@@ -132,7 +139,7 @@ export const SuggestPromptsLimitReached: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("button", { name: /suggest prompts/i }));
+		await requestSuggestions(canvas);
 		await expect(await canvas.findByRole("alert")).toHaveTextContent("Try again in 3 hours.");
 		await expect(canvas.queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
 	},
@@ -146,10 +153,10 @@ export const SuggestMoreAddsToTheList: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("button", { name: /suggest prompts/i }));
+		await requestSuggestions(canvas);
 		await userEvent.click(await findRemoveButton(canvas, SUGGESTIONS[2]!.prompt));
 
-		await userEvent.click(canvas.getByRole("button", { name: /suggest more/i }));
+		await requestSuggestions(canvas, /suggest more/i);
 		await findRemoveButton(canvas, MORE_SUGGESTIONS[0]!.prompt);
 
 		await expect(removeButtons(canvas, SUGGESTIONS[2]!.prompt)).toHaveLength(0);
@@ -165,7 +172,7 @@ export const DismissAllSuggestions: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("button", { name: /suggest prompts/i }));
+		await requestSuggestions(canvas);
 		await findRemoveButton(canvas, SUGGESTIONS[0]!.prompt);
 
 		await userEvent.click(canvas.getByRole("button", { name: /dismiss all/i }));

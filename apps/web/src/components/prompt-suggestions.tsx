@@ -27,6 +27,8 @@ export function usePromptSuggestions({
 	prompts: EditablePrompt[];
 	setPrompts: (update: (prev: EditablePrompt[]) => EditablePrompt[]) => void;
 }) {
+	const [instructions, setInstructions] = useState("");
+	const [dialogOpen, setDialogOpen] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [nothingNew, setNothingNew] = useState(false);
 	const [remaining, setRemaining] = useState<number | null>(null);
@@ -41,6 +43,7 @@ export function usePromptSuggestions({
 			startPromptSuggestionsFn({
 				data: {
 					brandId,
+					instructions: instructions.trim() || undefined,
 					exclude: [...filled(latestPrompts.current), ...offered.current].slice(0, MAX_PROMPTS * 2),
 				},
 			}),
@@ -73,7 +76,13 @@ export function usePromptSuggestions({
 		remaining,
 		suggestedCount,
 		arrived,
-		start: () => {
+		instructions,
+		setInstructions,
+		dialogOpen,
+		setDialogOpen,
+		start: () => setDialogOpen(true),
+		generate: () => {
+			setDialogOpen(false);
 			setError(null);
 			setNothingNew(false);
 			trackEvent("prompt_suggestions_requested");

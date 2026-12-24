@@ -17,6 +17,7 @@ export interface SuggestPromptsOptions {
 	profileUrl?: string;
 	fetchWebsiteExcerpt?: boolean;
 	brandName: string;
+	instructions?: string;
 	existingPrompts: string[];
 	existingTags?: string[];
 	competitors?: string[];
@@ -36,6 +37,7 @@ function buildSchema(count: number) {
 function buildPrompt(args: {
 	analysisUrl: string;
 	brandName: string;
+	instructions?: string;
 	websiteExcerpt: string;
 	existingPrompts: string[];
 	existingTags: string[];
@@ -54,8 +56,13 @@ function buildPrompt(args: {
 			? `\nPrompts the brand already has — do NOT repeat these, reword them, or return trivial variants (plurals, reordered words, swapped synonyms):\n${args.existingPrompts.map((p) => `- ${p}`).join("\n")}\n`
 			: "";
 
+	const guidance = args.instructions?.trim();
+	const instructions = guidance
+		? `\nUse these preferences for the new prompts, keeping the format, count, and uniqueness rules: ${JSON.stringify(guidance)}\n`
+		: "";
+
 	return `Suggest ${args.count} more AI tracking prompts for ${args.brandName}${args.analysisUrl ? ` (${args.analysisUrl})` : ""}.
-${excerptBlock}${competitorsLine}${tagsLine}${existingBlock}
+${excerptBlock}${competitorsLine}${tagsLine}${existingBlock}${instructions}
 Each prompt is something a real person would type into ChatGPT where an answer could plausibly mention ${args.brandName} or its competitors. Use web search to understand what the brand sells and who buys it. When the business cannot be identified confidently, use the existing prompts and tracked competitors for context and avoid inventing facts. When the context is sufficient, then cover angles the existing prompts miss: other product categories, audiences, use cases, price points, regions, or buying stages.`;
 }
 
@@ -69,6 +76,7 @@ export async function suggestPrompts(options: SuggestPromptsOptions): Promise<On
 	const prompt = buildPrompt({
 		analysisUrl,
 		brandName: options.brandName,
+		instructions: options.instructions,
 		websiteExcerpt: options.website && options.fetchWebsiteExcerpt !== false ? await safeGetExcerpt(analysisUrl) : "",
 		existingPrompts: options.existingPrompts,
 		existingTags: options.existingTags ?? [],

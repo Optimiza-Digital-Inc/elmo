@@ -25,6 +25,7 @@ export class PromptSuggestionLimitError extends Error {}
 export interface PromptSuggestionsInput {
 	brandId: string;
 	exclude: string[];
+	instructions?: string;
 }
 
 function runsInWindow(jobs: BrandJob[]): { used: number; oldest: Date | null } {
@@ -78,6 +79,7 @@ export async function enqueuePromptSuggestions(input: PromptSuggestionsInput): P
 			website: brand.website,
 			profileUrl: brand.profileLinks.find((link) => !profileLinkNeedsReview(link)),
 			brandName: brand.name,
+			instructions: input.instructions,
 			existingPrompts: [...existing.values()],
 			existingTags: [...new Set(brandPrompts.flatMap((p) => p.tags ?? []))].sort(),
 			competitors: brandCompetitors.map((c) => c.name),
